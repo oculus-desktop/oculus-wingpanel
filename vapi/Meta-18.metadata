@@ -12,6 +12,7 @@ BackgroundContent cheader_filename="meta/meta-background-content.h"
 BackgroundGroup cheader_filename="meta/meta-background-group.h"
 BackgroundImage cheader_filename="meta/meta-background-image.h"
 BackgroundImageCache cheader_filename="meta/meta-background-image.h"
+Backlight cheader_filename="meta/meta-backlight.h"
 Barrier cheader_filename="meta/barrier.h"
 BarrierDirection cheader_filename="meta/barrier.h"
 BarrierEvent cheader_filename="meta/barrier.h"
@@ -56,9 +57,19 @@ KeyHandlerFunc.window nullable
 LaunchContext cheader_filename="meta/meta-launch-context.h"
 Laters cheader_filename="meta/types.h"
 LaterType cheader_filename="meta/util.h"
+LogicalMonitor cheader_filename="meta/meta-logical-monitor.h"
 MaximizeFlags cheader_filename="meta/window.h"
 MultiTexture cheader_filename="meta/meta-multi-texture.h"
-MultiTextureFormat cheader_filename="meta/meta-multi-texture-format.h"
+MultiTextureAlphaMode.n_meta_multi_texture_alpha_modes name="N_MODES"
+MultiTextureAlphaMode.meta_multi_texture_alpha_mode_* name="meta_multi_texture_alpha_mode_(.+)"
+MultiTextureAlphaMode cheader_filename="meta/meta-multi-texture-format.h" cprefix="META_MULTI_TEXTURE_ALPHA_MODE_"
+MultiTextureCoefficients.n_meta_multi_texture_coefficients name="N_COEFFICIENTS"
+MultiTextureCoefficients.meta_multi_texture_coefficients_* name="meta_multi_texture_coefficients_(.+)"
+MultiTextureCoefficients cheader_filename="meta/meta-multi-texture-format.h" cprefix="META_MULTI_TEXTURE_COEFFICIENTS_"
+MultiTextureFormat.n_meta_multi_texture_formats name="N_FORMATS"
+MultiTextureFormat.meta_multi_texture_format_* name="meta_multi_texture_format_(.+)"
+MultiTextureFormat cheader_filename="meta/meta-multi-texture-format.h" cprefix="META_MULTI_TEXTURE_FORMAT_"
+Monitor cheader_filename="meta/meta-monitor.h"
 MonitorManager cheader_filename="meta/meta-monitor-manager.h"
 MonitorSwitchConfigType cheader_filename="meta/meta-monitor-manager.h"
 MotionDirection cheader_filename="meta/common.h"
@@ -173,4 +184,3 @@ StartupNotification sealed
 WaylandClient sealed
 WindowGroup sealed
 WorkspaceManager sealed
-X11Display sealed
