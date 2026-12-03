@@ -61,6 +61,10 @@ Text
 LayoutManager
 	.create_child_meta skip=false
 
+// It gets skiped for some reason
+PaintContext
+    .get_stage_view skip=false
+
 // We can use static strings
 PaintNode
 	.set_static_name skip=false

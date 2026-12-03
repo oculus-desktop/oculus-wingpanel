@@ -5,14 +5,10 @@
 Backend cheader_filename="meta/meta-backend.h"
 Backend.gpu_added skip
 Background cheader_filename="meta/meta-background.h"
-Background.set_file.file nullable
 BackgroundContent.new symbol_type="constructor"
 BackgroundActor cheader_filename="meta/meta-background-actor.h"
 BackgroundContent cheader_filename="meta/meta-background-content.h"
 BackgroundGroup cheader_filename="meta/meta-background-group.h"
-BackgroundImage cheader_filename="meta/meta-background-image.h"
-BackgroundImageCache cheader_filename="meta/meta-background-image.h"
-Backlight cheader_filename="meta/meta-backlight.h"
 Barrier cheader_filename="meta/barrier.h"
 BarrierDirection cheader_filename="meta/barrier.h"
 BarrierEvent cheader_filename="meta/barrier.h"
@@ -24,6 +20,7 @@ CompEffect cheader_filename="meta/compositor.h"
 CloseDialog cheader_filename="meta/meta-close-dialog.h"
 CloseDialogResponse cheader_filename="meta/meta-close-dialog.h"
 Context cheader_filename="meta/meta-context.h"
+Cursor cheader_filename="meta/meta-cursor.h"
 CursorTracker cheader_filename="meta/meta-cursor-tracker.h"
 CursorTracker.get_pointer.mods out
 DebugControl cheader_filename="meta/meta-debug-control.h"
@@ -57,7 +54,6 @@ KeyHandlerFunc.window nullable
 LaunchContext cheader_filename="meta/meta-launch-context.h"
 Laters cheader_filename="meta/types.h"
 LaterType cheader_filename="meta/util.h"
-LogicalMonitor cheader_filename="meta/meta-logical-monitor.h"
 MaximizeFlags cheader_filename="meta/window.h"
 MultiTexture cheader_filename="meta/meta-multi-texture.h"
 MultiTextureAlphaMode.n_meta_multi_texture_alpha_modes name="N_MODES"
@@ -69,6 +65,7 @@ MultiTextureCoefficients cheader_filename="meta/meta-multi-texture-format.h" cpr
 MultiTextureFormat.n_meta_multi_texture_formats name="N_FORMATS"
 MultiTextureFormat.meta_multi_texture_format_* name="meta_multi_texture_format_(.+)"
 MultiTextureFormat cheader_filename="meta/meta-multi-texture-format.h" cprefix="META_MULTI_TEXTURE_FORMAT_"
+LogicalMonitor cheader_filename="meta/meta-logical-monitor.h"
 Monitor cheader_filename="meta/meta-monitor.h"
 MonitorManager cheader_filename="meta/meta-monitor-manager.h"
 MonitorSwitchConfigType cheader_filename="meta/meta-monitor-manager.h"
@@ -153,8 +150,6 @@ bug parent="Meta.Util" cheader_filename="meta/util.h"
 external_binding_name_for_action parent="Meta.Util" cheader_filename="meta/util.h"
 fatal parent="Meta.Util" cheader_filename="meta/util.h"
 is_verbose parent="Meta.Util" cheader_filename="meta/util.h"
-pop_no_msg_prefix parent="Meta.Util" cheader_filename="meta/util.h"
-push_no_msg_prefix parent="Meta.Util" cheader_filename="meta/util.h"
 remove_verbose_topic parent="Meta.Util" cheader_filename="meta/util.h"
 unsigned_long_equal parent="Meta.Util" name="ulong_equal" cheader_filename="meta/util.h"
 unsigned_long_equal.v1 type="ulong?"
@@ -168,8 +163,6 @@ Plugin.create_inhibit_shortcuts_dialog unowned=false
 
 BackgroundActor sealed
 BackgroundContent sealed
-BackgroundImage sealed
-BackgroundImageCache sealed
 Background sealed
 Dnd sealed
 IdleMonitor sealed
