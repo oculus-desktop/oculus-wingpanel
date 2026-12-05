@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: extra\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-02-07 11:05+0000\n"
+"POT-Creation-Date: 2026-12-05 21:05+0000\n"
 "PO-Revision-Date: 2025-02-07 11:05+0000\n"
 "Last-Translator: Nathan <bonnemainsnathan@gmail.com>\n"
 "Language-Team: French <https://l10n.elementary.io/projects/wingpanel/"
@@ -19,51 +19,46 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
 "X-Generator: Weblate 5.9.2\n"
 
-#: data/wingpanel.desktop.in:3 data/wingpanel.metainfo.xml.in:8
+#: data/wingpanel.desktop.in:2 data/wingpanel.metainfo.xml.in:8
 msgid "Wingpanel"
 msgstr "Wingpanel"
 
-#: data/wingpanel.desktop.in:4 data/wingpanel.metainfo.xml.in:9
+#: data/wingpanel.desktop.in:3 data/wingpanel.metainfo.xml.in:9
 msgid "Top panel that holds indicators and the applications menu"
 msgstr ""
 "Panneau supérieur qui contient les indicateurs et le menu des applications"
 
 #: data/wingpanel.metainfo.xml.in:11
+#, fuzzy
 msgid ""
-"The extensible top panel for Pantheon. Wingpanel is an empty container that "
-"accepts indicators as extensions, including the applications menu."
+"The extensible top panel for Oculus Desktop. Wingpanel is an empty container "
+"that accepts indicators as extensions, including the applications menu."
 msgstr ""
 "Le panneau supérieur évolutif de Pantheon. Wingpanel est un conteneur vide "
 "qui accepte les indicateurs en tant qu'extensions, y compris le menu des "
 "applications."
 
-#: data/wingpanel.metainfo.xml.in:33
-msgid "elementary, Inc."
-msgstr "elementary, Inc."
+#: data/wingpanel.metainfo.xml.in:12
+msgid "Based on upstream work by elementary, Inc."
+msgstr ""
 
-#: data/wingpanel.metainfo.xml.in:41 data/wingpanel.metainfo.xml.in:50
-#: data/wingpanel.metainfo.xml.in:63 data/wingpanel.metainfo.xml.in:80
-#: data/wingpanel.metainfo.xml.in:92
-msgid "Improvements:"
-msgstr "Améliorations :"
+#~ msgid "elementary, Inc."
+#~ msgstr "elementary, Inc."
 
-#: data/wingpanel.metainfo.xml.in:43 data/wingpanel.metainfo.xml.in:53
-#: data/wingpanel.metainfo.xml.in:65 data/wingpanel.metainfo.xml.in:82
-#: data/wingpanel.metainfo.xml.in:96
-msgid "Updated translations"
-msgstr "Mise à jour des traductions"
+#~ msgid "Improvements:"
+#~ msgstr "Améliorations :"
 
-#: data/wingpanel.metainfo.xml.in:52
-msgid "Fix incorrect scale factor in some sessions"
-msgstr "Correction d'un facteur d'échelle incorrect dans certaines sessions"
+#~ msgid "Updated translations"
+#~ msgstr "Mise à jour des traductions"
 
-#: data/wingpanel.metainfo.xml.in:94
-msgid "Always use elementary visual resources"
-msgstr "Utilisation systématique des ressources visuelles d'elementary"
+#~ msgid "Fix incorrect scale factor in some sessions"
+#~ msgstr "Correction d'un facteur d'échelle incorrect dans certaines sessions"
 
-#: data/wingpanel.metainfo.xml.in:95
-msgid "Esc to close popovers"
-msgstr "Échap pour fermer les éléments flottants"
+#~ msgid "Always use elementary visual resources"
+#~ msgstr "Utilisation systématique des ressources visuelles d'elementary"
+
+#~ msgid "Esc to close popovers"
+#~ msgstr "Échap pour fermer les éléments flottants"
 
 #~ msgid "Fallback to maximized style if window manager is unavailable"
 #~ msgstr ""
