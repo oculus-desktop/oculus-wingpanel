@@ -1,10 +1,10 @@
 [Desktop Entry]
 Name=Wingpanel
 Comment=Top panel that holds indicators and the applications menu
-Exec=io.elementary.wingpanel
-Icon=io.elementary.wingpanel
+Exec=com.oculusdesktop.wingpanel
+Icon=com.oculusdesktop.wingpanel
 Terminal=false
 Type=Application
 Categories=Utility;
 NoDisplay=true
-X-Ubuntu-Gettext-Domain=io.elementary.wingpanel
+X-Ubuntu-Gettext-Domain=com.oculusdesktop.wingpanel

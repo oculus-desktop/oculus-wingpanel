@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright 2015–2021 elementary, Inc. <contact@elementary.io> -->
 <component>
-  <id>io.elementary.wingpanel</id>
+  <id>com.oculusdesktop.wingpanel</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0+</project_license>
 
@@ -20,7 +20,7 @@
   </screenshots>
 
   <provides>
-    <binary>io.elementary.wingpanel</binary>
+    <binary>com.oculusdesktop.wingpanel</binary>
   </provides>
 
 
@@ -34,6 +34,11 @@
   <project_group>Oculus Desktop</project_group>
 
   <releases>
+    <release version="27.0" date="2026-12-05" urgency="medium">
+      <description>
+        <p>Part of Oculus Desktop 27.0.</p>
+      </description>
+    </release>
     <release version="8.0.4" date="2025-12-02" urgency="medium">
       <description>
         <p>Improvements:</p>

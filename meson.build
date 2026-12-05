@@ -1,7 +1,7 @@
 project(
-    'io.elementary.wingpanel',
+    'com.oculusdesktop.wingpanel',
     'c', 'vala',
-    version: '8.0.4',
+    version: '27.0',
     meson_version : '>= 0.58.0'
 )
 
