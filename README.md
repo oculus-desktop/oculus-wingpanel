@@ -1,7 +1,7 @@
 # Wingpanel
-The extensible top panel for Pantheon. Wingpanel is an empty container that accepts indicators as extensions, including the applications menu. Individual indicators are hosted in their own repositories [here](https://github.com/search?q=topic%3Awingpanel+org%3Aelementary&type=Repositories).
+The extensible top panel for Oculus Desktop. Wingpanel is an empty container that accepts indicators as extensions, including the applications menu. Individual indicators are hosted in their own `oculus-panel-*` repositories under [oculus-desktop](https://github.com/oculus-desktop).
 
-[![Translation status](https://l10n.elementary.io/widgets/wingpanel/-/wingpanel/svg-badge.svg)](https://l10n.elementary.io/engage/wingpanel/?utm_source=widget)
+Based on upstream work by elementary, Inc. ([elementary/wingpanel](https://github.com/elementary/wingpanel)).
 
 ## Building and Installation
 
