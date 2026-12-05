@@ -1,6 +1,9 @@
 /*
  * Copyright 2011-2020 elementary, Inc. (https://elementary.io)
  *
+ * Oculus Desktop downstream: skip popovers for indicators without a popover widget (see the comments below).
+ * Removal condition: Wingpanel itself ignores presses on indicators whose get_widget () is null.
+ *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public
  * License as published by the Free Software Foundation; either
@@ -96,6 +99,12 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         add_controller (gesture_controller);
 
         gesture_controller.pressed.connect ((_gesture_controller, n_press, x, y) => {
+            // Oculus: an indicator without a popover widget (the StatusNotifierItem tray) handles its own clicks;
+            // opening a popover for it would show an empty one.
+            if (indicator_widget == null) {
+                return;
+            }
+
             popover_manager.current_indicator = popover_manager.current_indicator == this ? null : this;
             _gesture_controller.set_state (CLAIMED);
         });
@@ -107,7 +116,7 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
 
         motion_controller.enter.connect (() => {
             // If something is open and it's not us, open us. This implements the scrubbing behavior
-            if (popover_manager.current_indicator != null && popover_manager.current_indicator != this) {
+            if (indicator_widget != null && popover_manager.current_indicator != null && popover_manager.current_indicator != this) {
                 popover_manager.current_indicator = this;
             }
         });
