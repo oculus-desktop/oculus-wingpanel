@@ -39,6 +39,9 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     construct {
         popover_manager = new Services.PopoverManager ();
 
+        Services.DisplayConfig.events.changed.connect (queue_resize);
+        get_display ().get_monitors ().items_changed.connect (queue_resize);
+
         panel = new Widgets.Panel (popover_manager);
         panel.realize.connect (on_realize);
 
@@ -98,6 +101,23 @@ public class Wingpanel.PanelWindow : Gtk.Window {
             Services.BackgroundManager.initialize (panel.get_height ());
             initialized_background_manager = true;
         }
+    }
+
+    private Gdk.Monitor? get_primary_monitor () {
+        var connector = Services.DisplayConfig.get_primary_connector ();
+        if (connector == null) {
+            return null;
+        }
+
+        var monitors = get_display ().get_monitors ();
+        for (uint i = 0; i < monitors.get_n_items (); i++) {
+            var monitor = (Gdk.Monitor) monitors.get_item (i);
+            if (monitor.connector == connector) {
+                return monitor;
+            }
+        }
+
+        return null;
     }
 
     private void on_enter_monitor (Gdk.Monitor new_monitor) {
@@ -223,12 +243,20 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         minimum_baseline = natural_baseline = -1;
 
         var monitor_width = int.MAX;
-        unowned var surface = get_surface ();
-        if (surface != null) {
-            unowned var monitor = get_display ().get_monitor_at_surface (surface);
-            if (monitor != null) {
-                monitor_width = monitor.geometry.width;
+
+        // Gala always puts the panel on the primary monitor, so size for that one. The monitor
+        // the surface is currently on can be the wrong one (e.g. at startup), and a panel that is
+        // too wide then overlaps both monitors and never corrects itself.
+        Gdk.Monitor? monitor = get_primary_monitor ();
+        if (monitor == null) {
+            unowned var surface = get_surface ();
+            if (surface != null) {
+                monitor = get_display ().get_monitor_at_surface (surface);
             }
+        }
+
+        if (monitor != null) {
+            monitor_width = monitor.geometry.width;
         }
 
         if (!Services.DisplayConfig.is_logical_layout ()) {

@@ -7,19 +7,46 @@
 public interface Wingpanel.Services.DisplayConfig : Object {
     private static bool? _is_logical_layout = null;
     private static DisplayConfig? proxy = null;
+    private static string? _primary_connector = null;
+    private static bool initialized = false;
+
+    /** Notifies after the monitor configuration changed and the cached values were refreshed. */
+    public static DisplayConfigEvents events {
+        get {
+            if (_events == null) {
+                _events = new DisplayConfigEvents ();
+            }
+
+            return _events;
+        }
+    }
+    private static DisplayConfigEvents? _events = null;
 
     public static bool is_logical_layout () {
-        if (_is_logical_layout == null) {
+        if (!initialized) {
             init ();
         }
 
         return _is_logical_layout;
     }
 
+    /** Connector name of the primary monitor, the one Gala puts the panel on. null if unknown. */
+    public static string? get_primary_connector () {
+        if (!initialized) {
+            init ();
+        }
+
+        return _primary_connector;
+    }
+
     private static void init () {
+        initialized = true;
         try {
             proxy = Bus.get_proxy_sync (BusType.SESSION, "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig");
-            proxy.monitors_changed.connect (update);
+            proxy.monitors_changed.connect (() => {
+                update ();
+                events.changed ();
+            });
         } catch (Error e) {
             critical (e.message);
             _is_logical_layout = true;
@@ -49,10 +76,22 @@ public interface Wingpanel.Services.DisplayConfig : Object {
         }
 
         _is_logical_layout = layout_mode == 1;
+
+        _primary_connector = null;
+        foreach (unowned var logical_monitor in mutter_logical_monitors) {
+            if (logical_monitor.primary && logical_monitor.monitors.length > 0) {
+                _primary_connector = logical_monitor.monitors[0].connector;
+                break;
+            }
+        }
     }
 
     public signal void monitors_changed ();
     public abstract void get_current_state (out uint serial, out MutterReadMonitor[] monitors, out MutterReadLogicalMonitor[] logical_monitors, out GLib.HashTable<string, GLib.Variant> properties) throws Error;
+}
+
+public class Wingpanel.Services.DisplayConfigEvents : Object {
+    public signal void changed ();
 }
 
 public struct MutterReadMonitorInfo {
