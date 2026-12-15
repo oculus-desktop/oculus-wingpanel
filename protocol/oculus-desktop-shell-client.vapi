@@ -24,6 +24,7 @@ namespace OculusDesktop {
     public class SurfaceExtras : Wl.Proxy {
         public void set_hide_mode (HideMode hide_mode);
         public void request_visible_in_multitasking_view ();
+        public void set_content_insets (uint left, uint right, uint top, uint bottom);
         public void add_blur (uint left, uint right, uint top, uint bottom, uint clip_radius);
         public void remove_blur ();
     }
