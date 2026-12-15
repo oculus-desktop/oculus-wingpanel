@@ -34,6 +34,7 @@ gee_dep = dependency('gee-0.8')
 granite_dep = dependency('granite-7', version: '>=7.6.0')
 posix_dep = vala.find_library('posix')
 wl_client_dep = dependency('wayland-client')
+gtk_layer_shell_dep = dependency('gtk4-layer-shell-0')
 
 subdir('protocol')
 subdir('data')

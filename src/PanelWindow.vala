@@ -30,8 +30,9 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     private Services.PopoverManager popover_manager;
     private Widgets.Panel panel;
 
-    private Pantheon.Desktop.Shell? desktop_shell;
-    private Pantheon.Desktop.Panel? desktop_panel;
+    private OculusDesktop.Shell? desktop_shell;
+    private OculusDesktop.SurfaceExtras? surface_extras;
+    private int panel_height = 0;
     private bool initialized_background_manager = false;
 
     private Gtk.CssProvider? style_provider = null;
@@ -41,6 +42,16 @@ public class Wingpanel.PanelWindow : Gtk.Window {
 
         Services.DisplayConfig.events.changed.connect (queue_resize);
         get_display ().get_monitors ().items_changed.connect (queue_resize);
+
+        // The panel is a layer-shell surface on the top layer: anchored to the top and the sides, and it keeps windows out
+        // of its way with an exclusive zone that is as tall as the panel (the margin below it is only room for shadows).
+        GtkLayerShell.init_for_window (this);
+        GtkLayerShell.set_namespace (this, "wingpanel");
+        GtkLayerShell.set_layer (this, TOP);
+        GtkLayerShell.set_anchor (this, TOP, true);
+        GtkLayerShell.set_anchor (this, LEFT, true);
+        GtkLayerShell.set_anchor (this, RIGHT, true);
+        GtkLayerShell.set_keyboard_mode (this, ON_DEMAND);
 
         panel = new Widgets.Panel (popover_manager);
         panel.realize.connect (on_realize);
@@ -56,12 +67,14 @@ public class Wingpanel.PanelWindow : Gtk.Window {
 
         popover_manager.notify["indicator-open"].connect (() => {
             if (!popover_manager.indicator_open) {
+                GtkLayerShell.set_keyboard_mode (this, ON_DEMAND);
                 Services.BackgroundManager.get_default ().restore_window ();
                 return;
             } else {
                 Services.BackgroundManager.get_default ().remember_window ();
 
-                desktop_panel?.focus ();
+                // Keyboard activation of an indicator has no click that would give the panel the focus
+                GtkLayerShell.set_keyboard_mode (this, EXCLUSIVE);
             }
         });
 
@@ -70,9 +83,6 @@ public class Wingpanel.PanelWindow : Gtk.Window {
 
     private void on_realize () {
         unowned var surface = (Gdk.Toplevel) get_surface ();
-        surface.compute_size.connect (on_compute_size);
-        surface.layout.connect (on_layout);
-
         surface.enter_monitor.connect (on_enter_monitor);
 
         surface.notify["state"].connect (on_toplevel_state_changed);
@@ -80,22 +90,18 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         init_wl ();
     }
 
-    private static void on_compute_size (Gdk.ToplevelSize top_level_size) {
-        /* +1 to make sure that even with fractional scaling there are
-           no gaps between wingpanel and a maximized window. Currently with
-           certain scale factors and the current CSS we might end up with a gap
-           because we cover half a pixel. We can solve this properly in Gtk 4.24
-           with Gtk.Snapshot.set_snap (see https://blogs.gnome.org/gtk/2026/05/28/snapping/),
-           but for now lets work around it */
-        top_level_size.set_shadow_width (0, 0, 0, BottomMargin.SIZE + 1);
-    }
+    public override void size_allocate (int width, int height, int baseline) {
+        base.size_allocate (width, height, baseline);
 
-    private void on_layout (Gdk.Surface surface, int width, int height) {
-        surface.set_input_region (
-            new Cairo.Region.rectangle ({
-                0, 0, width, height - BottomMargin.SIZE
-            })
-        );
+        // The surface also holds the margin below the panel, which is only there for shadows, so the panel itself is
+        // what keeps windows out of the way and what takes input
+        panel_height = height - BottomMargin.SIZE;
+        GtkLayerShell.set_exclusive_zone (this, panel_height);
+
+        var surface = get_surface ();
+        if (surface != null) {
+            surface.set_input_region (new Cairo.Region.rectangle ({ 0, 0, width, panel_height }));
+        }
 
         if (!initialized_background_manager) {
             Services.BackgroundManager.initialize (panel.get_height ());
@@ -140,20 +146,17 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     }
 
     public void registry_handle_global (Wl.Registry wl_registry, uint32 name, string @interface, uint32 version) {
-        if (@interface == "io_elementary_pantheon_shell_v1") {
-            desktop_shell = wl_registry.bind<Pantheon.Desktop.Shell> (name, ref Pantheon.Desktop.Shell.iface, uint32.min (version, 1));
-            unowned var window = get_surface ();
-            if (window is Gdk.Wayland.Surface) {
-                unowned var wl_surface = ((Gdk.Wayland.Surface) window).get_wl_surface ();
-                desktop_panel = desktop_shell.get_panel (wl_surface);
-                desktop_panel.set_anchor (TOP);
-                desktop_panel.set_hide_mode (NEVER);
-            }
+        if (@interface == "oculus_desktop_shell_v1") {
+            desktop_shell = wl_registry.bind<OculusDesktop.Shell> (name, ref OculusDesktop.Shell.iface, uint32.min (version, 2));
         }
     }
 
     private static Wl.RegistryListener registry_listener;
     private void init_wl () {
+        if (desktop_shell != null) {
+            return;
+        }
+
         registry_listener.global = registry_handle_global;
         unowned var display = Gdk.Display.get_default ();
         unowned var wl_display = ((Gdk.Wayland.Display) display).get_wl_display ();
@@ -166,6 +169,15 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         if (wl_display.roundtrip () < 0) {
             return;
         }
+
+        if (desktop_shell == null || desktop_shell.get_version () < 2 || !(get_surface () is Gdk.Wayland.Surface)) {
+            return;
+        }
+
+        // The shell holds off showing itself until its panels are up, and this is how it learns that this is one
+        unowned var wl_surface = ((Gdk.Wayland.Surface) get_surface ()).get_wl_surface ();
+        surface_extras = desktop_shell.get_surface_extras (wl_surface);
+        surface_extras.set_hide_mode (NEVER);
     }
 
     private void update_background (Services.BackgroundState state, uint animation_duration) {
@@ -210,7 +222,7 @@ public class Wingpanel.PanelWindow : Gtk.Window {
                 break;
         }
 
-        if (desktop_panel == null) {
+        if (surface_extras == null) {
             return;
         }
 
@@ -218,11 +230,11 @@ public class Wingpanel.PanelWindow : Gtk.Window {
             case Services.BackgroundState.DARK :
             case Services.BackgroundState.LIGHT:
             case Services.BackgroundState.MAXIMIZED:
-                desktop_panel.remove_blur ();
+                surface_extras.remove_blur ();
                 break;
             case Services.BackgroundState.TRANSLUCENT_DARK:
             case Services.BackgroundState.TRANSLUCENT_LIGHT:
-                desktop_panel.add_blur (0, 0, 0, 0, 0);
+                surface_extras.add_blur (0, 0, 0, BottomMargin.SIZE, 0);
                 break;
         }
     }

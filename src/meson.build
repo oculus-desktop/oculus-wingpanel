@@ -11,13 +11,15 @@ wingpanel_files = files(
     'Widgets/Panel.vala'
 )
 
+# gtk4-layer-shell has to be linked before libwayland-client, or it can't hook into it
 wingpanel_deps = [
+    gtk_layer_shell_dep,
     libwingpanel_dep,
     granite_dep,
     gdk_wl_dep,
     posix_dep,
     wl_client_dep,
-    pantheon_desktop_shell_dep
+    oculus_desktop_shell_dep
 ]
 
 executable(meson.project_name(),
