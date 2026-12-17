@@ -16,42 +16,53 @@ public class Wingpanel.Services.PopoverManager : Object {
         }
 
         set {
-            if (value == null && _current_indicator == null) {
-                return;
+            // Every entry reconciles its own highlight from the notify of this property, so the setter must not
+            // return early without it: whatever happened, all entries end up in sync with _current_indicator.
+            change_indicator (value);
+        }
+    }
+
+    // Oculus: _current_indicator is updated before anything that can re-enter (popdown, closed (), opened ()), and the
+    // highlight is derived by each IndicatorEntry from current_indicator rather than being cleared here, so a missed or
+    // re-entrant path can no longer leave an entry highlighted (elementary/wingpanel#748).
+    private void change_indicator (Wingpanel.Widgets.IndicatorEntry? value) {
+        var old = _current_indicator;
+        if (old == value) {
+            return;
+        }
+
+        _current_indicator = value;
+
+        if (old != null) {
+            old.display_widget.has_tooltip = true;
+            old.base_indicator.closed ();
+
+            if (value == null) {
+                popover.popdown ();
             }
 
-            // Switch or Close
-            if (_current_indicator != null) {
-                _current_indicator.set_state_flags (NORMAL, true);
-                _current_indicator.display_widget.has_tooltip = true;
-                _current_indicator.base_indicator.closed ();
+            popover.unparent ();
+        }
 
-                // Close
-                if (value == null) {
-                    popover.popdown ();
-                    popover.unparent ();
-                    _current_indicator = null;
-                    indicator_open = false;
-                    return;
-                } else {
-                    popover.unparent ();
-                }
-            }
+        if (value == null) {
+            indicator_open = false;
+            return;
+        }
 
-            // First open
-            if (_current_indicator == null) {
-                indicator_open = true;
-            }
+        if (old == null) {
+            indicator_open = true;
+        }
 
-            _current_indicator = value;
-            _current_indicator.set_state_flags (CHECKED, true);
-            _current_indicator.display_widget.has_tooltip = false;
+        value.display_widget.has_tooltip = false;
 
-            popover.child = _current_indicator.indicator_widget;
-            popover.set_parent (_current_indicator);
+        popover.child = value.indicator_widget;
+        popover.set_parent (value);
 
-            // Make sure display_widget is parented beforehand
-            _current_indicator.base_indicator.opened ();
+        // Make sure display_widget is parented beforehand
+        value.base_indicator.opened ();
+
+        // opened () may have closed or replaced us again
+        if (_current_indicator == value) {
             popover.popup ();
         }
     }
@@ -65,7 +76,11 @@ public class Wingpanel.Services.PopoverManager : Object {
         popover.add_css_class ("indicator");
 
         popover.closed.connect (() => {
-            current_indicator = null;
+            // Only a close of the popover that is showing the current indicator counts; the one caused by our own
+            // popdown () or by switching has already been dealt with.
+            if (_current_indicator != null && popover.get_parent () == _current_indicator) {
+                current_indicator = null;
+            }
         });
     }
 }

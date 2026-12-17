@@ -89,6 +89,12 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
 
         base_indicator.close.connect (() => popover_manager.current_indicator = null);
 
+        // Oculus: the highlight is derived from the popover manager's state by every entry, instead of the manager
+        // clearing it on the previous entry only (elementary/wingpanel#748). Only CHECKED is touched, never the
+        // flags GTK manages itself (hover, focus).
+        popover_manager.notify["current-indicator"].connect (update_checked);
+        update_checked ();
+
         base_indicator.notify["visible"].connect (() => {
             popover_manager.current_indicator = null; // order will be changed so close open popover
 
@@ -122,6 +128,17 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         });
 
         set_reveal (base_indicator.visible);
+    }
+
+    private void update_checked () {
+        if (popover_manager.current_indicator == this) {
+            set_state_flags (CHECKED, false);
+        } else {
+            unset_state_flags (CHECKED);
+        }
+
+        // Make sure the old background is not left painted if a CSS transition stalls
+        queue_draw ();
     }
 
     private void set_reveal (bool reveal) {
