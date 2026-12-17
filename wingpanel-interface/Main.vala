@@ -23,8 +23,8 @@
  */
 
 public class WingpanelInterface.Main : Gala.Plugin {
-    private const string DBUS_NAME = "io.elementary.gala.WingpanelInterface";
-    private const string DBUS_PATH = "/io/elementary/gala/WingpanelInterface";
+    private const string DBUS_NAME = "com.oculusdesktop.gala.WingpanelInterface";
+    private const string DBUS_PATH = "/com/oculusdesktop/gala/WingpanelInterface";
 
     public static Gala.WindowManager wm;
     public static unowned Meta.Display display;

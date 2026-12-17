@@ -17,7 +17,7 @@
  * Boston, MA 02110-1301 USA.
  */
 
-[DBus (name = "io.elementary.gala.WingpanelInterface")]
+[DBus (name = "com.oculusdesktop.gala.WingpanelInterface")]
 public class WingpanelInterface.DBusServer : Object {
     private BackgroundManager background_manager;
     private FocusManager focus_manager;
