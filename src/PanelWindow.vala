@@ -61,6 +61,7 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         box.append (new BottomMargin ());
 
         child = box;
+        log_button_presses ();
         remove_css_class (Granite.STYLE_CLASS_BACKGROUND);
         decorated = false;
         resizable = false;
@@ -79,6 +80,37 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         });
 
         Services.BackgroundManager.get_default ().background_state_changed.connect (update_background);
+    }
+
+    /*
+     * Temporary: an indicator sometimes stops reacting to all input until the panel is restarted. This records what a
+     * press lands on, so that the next time shows whether it arrives at all, and where. Remove once that is understood.
+     */
+    private void log_button_presses () {
+        var controller = new Gtk.EventControllerLegacy () {
+            propagation_phase = CAPTURE
+        };
+        controller.event.connect ((event) => {
+            if (event.get_event_type () != Gdk.EventType.BUTTON_PRESS) {
+                return Gdk.EVENT_PROPAGATE;
+            }
+
+            double x, y, offset_x, offset_y;
+            event.get_position (out x, out y);
+            get_surface_transform (out offset_x, out offset_y);
+            x -= offset_x;
+            y -= offset_y;
+
+            var path = new StringBuilder ();
+            for (var widget = pick (x, y, DEFAULT); widget != null && widget != this; widget = widget.get_parent ()) {
+                path.append (" < %s".printf ((widget is Widgets.IndicatorEntry) ? widget.name : widget.get_type ().name ()));
+            }
+
+            var current = popover_manager.current_indicator;
+            message ("press at %.0f,%.0f open=%s on%s", x, y, current != null ? current.name : "none", path.str);
+            return Gdk.EVENT_PROPAGATE;
+        });
+        ((Gtk.Widget) this).add_controller (controller);
     }
 
     private void on_realize () {
