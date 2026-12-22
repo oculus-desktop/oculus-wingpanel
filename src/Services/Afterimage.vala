@@ -25,6 +25,10 @@ public class Wingpanel.Services.Afterimage : GLib.Object {
     /** Emitted once, when the frame has gone */
     public signal void finished ();
 
+    // Whatever happens to gala's notice, the indicators must never stay hidden: gala's own timeout is 8 seconds
+    private const uint GIVE_UP_SECONDS = 10;
+    private const uint POLL_MS = 250;
+
     private AfterimageProxy? proxy;
 
     private Afterimage () {
@@ -37,10 +41,23 @@ public class Wingpanel.Services.Afterimage : GLib.Object {
             if (showing) {
                 ((DBusProxy) proxy).g_properties_changed.connect ((changed) => {
                     var value = changed.lookup_value ("Showing", VariantType.BOOLEAN);
-                    if (value != null && !value.get_boolean () && showing) {
-                        showing = false;
-                        finished ();
+                    if (value != null && !value.get_boolean ()) {
+                        finish ();
                     }
+                });
+
+                // The notice can be missed (it is sent once); ask as well
+                Timeout.add (POLL_MS, () => {
+                    if (!showing) {
+                        return Source.REMOVE;
+                    }
+
+                    ask.begin ();
+                    return Source.CONTINUE;
+                });
+                Timeout.add_seconds (GIVE_UP_SECONDS, () => {
+                    finish ();
+                    return Source.REMOVE;
                 });
             }
         } catch (Error e) {
@@ -48,5 +65,31 @@ public class Wingpanel.Services.Afterimage : GLib.Object {
             debug ("No afterimage: %s", e.message);
             showing = false;
         }
+    }
+
+    private async void ask () {
+        try {
+            var reply = yield ((DBusProxy) proxy).get_connection ().call (
+                "com.oculusdesktop.gala.Afterimage", "/com/oculusdesktop/gala/Afterimage",
+                "org.freedesktop.DBus.Properties", "Get",
+                new Variant ("(ss)", "com.oculusdesktop.gala.Afterimage", "Showing"),
+                new VariantType ("(v)"), DBusCallFlags.NO_AUTO_START, 1000
+            );
+            if (!reply.get_child_value (0).get_variant ().get_boolean ()) {
+                finish ();
+            }
+        } catch (Error e) {
+            // Gala cannot be asked: do not wait for it
+            finish ();
+        }
+    }
+
+    private void finish () {
+        if (!showing) {
+            return;
+        }
+
+        showing = false;
+        finished ();
     }
 }
