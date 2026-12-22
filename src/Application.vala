@@ -42,6 +42,8 @@ public class Wingpanel.Application : Gtk.Application {
         if (options.contains (SERVER_TYPE_ACTION_NAME)) {
             IndicatorManager.get_default ().initialize (ServerType.GREETER);
         } else {
+            // Before any indicator exists: they follow it (see IndicatorEntry)
+            Services.Afterimage.get_default ();
             IndicatorManager.get_default ().initialize (ServerType.SESSION);
         }
 

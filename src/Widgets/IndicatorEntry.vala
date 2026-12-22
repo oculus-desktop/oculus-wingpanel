@@ -44,6 +44,9 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
     }
 
     private Gtk.Revealer revealer;
+    // Straight after the login screen the indicators it did not have wait for the afterimage to go
+    private bool held = false;
+    private bool held_reveal = false;
 
     public IndicatorEntry (Indicator base_indicator, Services.PopoverManager popover_manager) {
         Object (
@@ -127,7 +130,41 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
             }
         });
 
+        // The login screen had these, so they are in the picture gala shows: here at once, not sliding in again
+        var afterimage = Services.Afterimage.get_default ();
+        if (afterimage.showing) {
+            if (shown_in_greeter (base_indicator.code_name)) {
+                var duration = revealer.transition_duration;
+                revealer.transition_duration = 0;
+                Timeout.add (300, () => {
+                    revealer.transition_duration = duration;
+                    return Source.REMOVE;
+                });
+            } else {
+                held = true;
+                afterimage.finished.connect (() => {
+                    held = false;
+                    set_reveal (held_reveal);
+                });
+            }
+        }
+
         set_reveal (base_indicator.visible);
+    }
+
+    /** The indicators that register in the greeter (see get_indicator () of each panel plugin) */
+    private static bool shown_in_greeter (string code_name) {
+        switch (code_name) {
+            case Indicator.KEYBOARD:
+            case Indicator.SOUND:
+            case Indicator.NETWORK:
+            case Indicator.BLUETOOTH:
+            case Indicator.POWER:
+            case Indicator.QUICKSETTINGS:
+                return true;
+            default:
+                return false;
+        }
     }
 
     private void update_checked () {
@@ -144,6 +181,11 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
     private void set_reveal (bool reveal) {
         if (!reveal && popover_manager.current_indicator == this) {
             popover_manager.current_indicator = null;
+        }
+
+        held_reveal = reveal;
+        if (held) {
+            return;
         }
 
         revealer.set_reveal_child (reveal);
