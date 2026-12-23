@@ -29,7 +29,7 @@ libwingpanel_lib = library(
     config_header,
     dependencies: [libwingpanel_deps, config_vapi],
     vala_header: 'wingpanel-9.h',
-    version: '8.0.4',
+    version: '0',
     install: true,
     install_dir: [true, join_paths(get_option('includedir'), 'wingpanel-9'), true]
 )
