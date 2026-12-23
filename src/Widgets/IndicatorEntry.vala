@@ -63,6 +63,7 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         display_widget = base_indicator.get_display_widget ();
         halign = Gtk.Align.START;
         name = base_indicator.code_name + "/entry";
+        add_css_class (base_indicator.code_name);
 
         if (display_widget == null) {
             return;

@@ -37,8 +37,14 @@ panel.translucent.color-light > box {
 indicator > revealer {
     border-radius: 0.25rem;
     margin: 0.25rem;
-    padding: 0 0.5rem;
+    padding: 0 0.375rem;
     transition: background 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The tray (StatusNotifierItems): every item is its own padded, highlighted cell, so the entry around them adds none */
+indicator.sni > revealer {
+    margin: 0;
+    padding: 0;
 }
 
 indicator:checked > revealer {
