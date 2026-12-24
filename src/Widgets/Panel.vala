@@ -229,7 +229,9 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
     }
 
     private static bool center_indicators_filter_func (Object item) requires (item is IndicatorEntry) {
-        return ((IndicatorEntry) item).base_indicator.code_name == Indicator.DATETIME;
+        unowned var code_name = ((IndicatorEntry) item).base_indicator.code_name;
+        // Oculus: the weather sits right of the clock; sorting by name keeps it there
+        return code_name == Indicator.DATETIME || code_name == "weather";
     }
 
     private static bool right_indicators_filter_func (Object item) requires (item is IndicatorEntry) {

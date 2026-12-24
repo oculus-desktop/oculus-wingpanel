@@ -79,6 +79,7 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
                 revealer.transition_type = SLIDE_RIGHT;
                 break;
             case Indicator.DATETIME:
+            case "weather":
                 revealer.transition_type = SLIDE_DOWN;
                 break;
             default:
