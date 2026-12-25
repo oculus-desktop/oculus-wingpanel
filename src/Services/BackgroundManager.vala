@@ -102,6 +102,10 @@ namespace Wingpanel.Services {
         }
 
         public bool begin_grab_focused_window (int x, int y) {
+            if (!bus_available) {
+                return false;
+            }
+
             try {
                 return bus.begin_grab_focused_window (x, y);
             } catch (Error e) {

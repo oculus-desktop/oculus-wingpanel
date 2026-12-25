@@ -47,3 +47,38 @@ test('panel',
         'GSETTINGS_BACKEND=memory'
     ]
 )
+
+# Owns gala's and mutter's names, so it needs a bus of its own
+dbus_run_session = find_program('dbus-run-session', required: false)
+
+window_tests = executable('test-window',
+    'WindowTest.vala',
+    src / 'PanelWindow.vala',
+    src / 'Services/Afterimage.vala',
+    src / 'Services/BackgroundManager.vala',
+    src / 'Services/DisplayConfig.vala',
+    src / 'Services/IndicatorManager.vala',
+    src / 'Services/PopoverManager.vala',
+    src / 'Services/WMDBus.vala',
+    src / 'Widgets/IndicatorBar.vala',
+    src / 'Widgets/IndicatorEntry.vala',
+    src / 'Widgets/Panel.vala',
+    # gtk4-layer-shell has to be linked before libwayland-client
+    dependencies: [
+        gtk_layer_shell_dep, libwingpanel_lib_dep, gtk_dep, gdk_wl_dep, granite_dep, posix_dep,
+        wl_client_dep, oculus_desktop_shell_dep, config_vapi
+    ],
+    include_directories: include_directories('.'),
+    build_by_default: false
+)
+
+if dbus_run_session.found()
+    test('window', dbus_run_session, args: ['--', window_tests],
+        depends: [window_tests, test_schemas],
+        env: [
+            'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
+            'GSETTINGS_BACKEND=memory',
+            'GDK_SCALE=2'
+        ]
+    )
+endif

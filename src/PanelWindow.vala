@@ -189,8 +189,12 @@ public class Wingpanel.PanelWindow : Gtk.Window {
             return;
         }
 
-        registry_listener.global = registry_handle_global;
         unowned var display = Gdk.Display.get_default ();
+        if (!(display is Gdk.Wayland.Display)) {
+            return; // the tests run the panel under X11
+        }
+
+        registry_listener.global = registry_handle_global;
         unowned var wl_display = ((Gdk.Wayland.Display) display).get_wl_display ();
         var wl_registry = wl_display.get_registry ();
         wl_registry.add_listener (
