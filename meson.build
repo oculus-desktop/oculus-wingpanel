@@ -42,6 +42,7 @@ subdir('lib')
 subdir('schemas')
 subdir('src')
 subdir('wingpanel-interface')
+subdir('tests')
 if get_option('example')
     subdir('sample')
 endif

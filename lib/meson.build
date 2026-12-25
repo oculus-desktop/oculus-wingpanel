@@ -50,6 +50,13 @@ install_data(
     install_dir: join_paths(get_option('datadir'), 'vala', 'vapi')
 )
 
+# For the tests, which bring their own config.h
+libwingpanel_lib_dep = declare_dependency(
+    link_with: libwingpanel_lib,
+    dependencies: libwingpanel_deps,
+    include_directories: include_directories('.')
+)
+
 libwingpanel_dir = include_directories('.')
 libwingpanel_dep = declare_dependency(
     link_with: libwingpanel_lib,
