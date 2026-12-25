@@ -240,8 +240,28 @@ void test_workspaces () {
     assert_cmpint (gala.actions[1], CompareOperator.EQ, Wingpanel.Services.WMDBus.ActionType.SWITCH_TO_WORKSPACE_NEXT);
 }
 
+/* A session bus of the test's own and no system bus: the real ones are never used.
+ * Kept until the process ends, when its daemon is stopped with it */
+TestDBus private_bus;
+
+void start_bus () {
+    var x11 = Environment.get_variable ("DISPLAY");
+    var wayland = Environment.get_variable ("WAYLAND_DISPLAY");
+    private_bus = new TestDBus (TestDBusFlags.NONE);
+    private_bus.add_service_dir ("/usr/share/dbus-1/services"); // as any session bus has
+    private_bus.up (); // which forgets the display
+    if (x11 != null) {
+        Environment.set_variable ("DISPLAY", x11, true);
+    }
+    if (wayland != null) {
+        Environment.set_variable ("WAYLAND_DISPLAY", wayland, true);
+    }
+    Environment.set_variable ("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent/system-bus", true);
+}
+
 int main (string[] args) {
     Test.init (ref args);
+    start_bus ();
     Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR | LogLevelFlags.LEVEL_CRITICAL);
     if (!Gtk.init_check ()) {
         return 77;
