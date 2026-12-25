@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 // The panel with real and stand-in indicators, and the shell and window manager stood in on the session bus.
 
+[CCode (cname = "g_assert_cmpint", cheader_filename = "glib.h")]
+extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
+
 class Fake : Wingpanel.Indicator {
     public int opens = 0;
     public int closes = 0;
@@ -82,7 +85,7 @@ void serve () {
 void spin_until (owned SourceFunc done) {
     var deadline = get_monotonic_time () + 20 * TimeSpan.SECOND;
     while (!done ()) {
-        assert (get_monotonic_time () < deadline);
+        assert_cmpint64 (get_monotonic_time (), CompareOperator.LT, deadline);
         MainContext.default ().iteration (false);
         Thread.usleep (1000);
     }
