@@ -186,6 +186,69 @@ void press (Wingpanel.Widgets.IndicatorEntry target) {
     Signal.emit_by_name (controller<Gtk.GestureClick> (target), "pressed", 1, 1.0, 1.0);
 }
 
+string primary_connector;
+
+/* Fixtures. Every case has a panel window and indicators of its own, and leaves the stand-ins and the settings as it
+ * found them. gala's panel interface is not on the bus until a case asks for it with_gala () */
+void set_up_under_afterimage (void* fixture) {
+    background.panel_height = -1;
+    background.remembered = 0;
+    background.restored = 0;
+    background.grabbed = "";
+    gala.actions = {};
+
+    window = new Wingpanel.PanelWindow ();
+    panel = (Wingpanel.Widgets.Panel) find (window, typeof (Wingpanel.Widgets.Panel))[0];
+    power = new Fake ("power");
+    time_item = new Fake ("datetime");
+    tray = new Fake ("sni", false);
+    var manager = Wingpanel.IndicatorManager.get_default ();
+    foreach (var indicator in new Fake[] { power, time_item, tray }) {
+        manager.register_indicator ("/" + indicator.code_name, indicator);
+    }
+    window.present ();
+    spin_until (() => shown (power) && panel.get_height () > 0);
+}
+
+// As above, once the login screen's last frame has gone and every indicator is there
+void set_up (void* fixture) {
+    set_up_under_afterimage (fixture);
+    afterimage.showing = false;
+    spin_until (() => shown (time_item) && shown (tray));
+}
+
+void tear_down (void* fixture) {
+    window.toggle_indicator ("none");
+    var manager = Wingpanel.IndicatorManager.get_default ();
+    // IndicatorBar asks its flow box for 0 children per line when its last indicator goes, which GTK refuses with a
+    // critical
+    var fatal = Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
+    foreach (var indicator in new Fake[] { power, time_item, tray }) {
+        manager.deregister_indicator ("/" + indicator.code_name, indicator);
+    }
+    Log.set_always_fatal (fatal);
+    window.destroy ();
+
+    own ("com.oculusdesktop.gala.WingpanelInterface", false);
+    var settings = new Settings ("io.elementary.desktop.wingpanel");
+    settings.reset ("use-transparency");
+    settings.reset ("scroll-to-switch-workspaces");
+    Gtk.Settings.get_default ().reset_property ("gtk-interface-color-scheme");
+    if (mutter.layout_mode != 2) {
+        mutter.layout_mode = 2;
+        mutter.primary = primary_connector;
+        mutter.monitors_changed ();
+        spin_until (() => !Wingpanel.Services.DisplayConfig.is_logical_layout ());
+    }
+    spin (200); // for the panel to hear that gala's interface has gone
+}
+
+// gala's panel interface appears, and the panel connects to it
+void with_gala () {
+    own ("com.oculusdesktop.gala.WingpanelInterface");
+    spin_until (() => background.panel_height >= 0);
+}
+
 void test_afterimage () {
     // Under the login screen's last frame: what the login screen had is there, the rest waits
     assert_true (Wingpanel.Services.Afterimage.get_default ().showing);
@@ -209,8 +272,7 @@ void test_without_gala () {
 }
 
 void test_background () {
-    own ("com.oculusdesktop.gala.WingpanelInterface");
-    spin_until (() => background.panel_height >= 0);
+    with_gala ();
     assert_cmpint (background.panel_height, CompareOperator.EQ, panel.get_height ());
 
     var color_scheme = Gtk.Settings.get_default ();
@@ -239,6 +301,7 @@ void test_background () {
 }
 
 void test_focus () {
+    with_gala ();
     // Opening an indicator has gala remember the focused window, closing gives it back
     window.toggle_indicator ("power");
     spin_until (() => background.remembered == 1);
@@ -248,6 +311,7 @@ void test_focus () {
 }
 
 void test_pointer () {
+    with_gala ();
     var open = power.opens;
     press (entry (power));
     assert_cmpint (power.opens, CompareOperator.EQ, open + 1);
@@ -315,6 +379,7 @@ void test_monitor_width () {
 }
 
 void test_gala_leaves () {
+    with_gala ();
     background.state_changed (DARK, 0);
     spin_until (() => panel.has_css_class ("color-light"));
     own ("com.oculusdesktop.gala.WingpanelInterface", false);
@@ -350,29 +415,19 @@ int main (string[] args) {
         return 77;
     }
     var monitor = (Gdk.Monitor) Gdk.Display.get_default ().get_monitors ().get_item (0);
-    mutter.primary = monitor.connector;
+    primary_connector = monitor.connector;
+    mutter.primary = primary_connector;
 
-    window = new Wingpanel.PanelWindow ();
-    panel = (Wingpanel.Widgets.Panel) find (window, typeof (Wingpanel.Widgets.Panel))[0];
-    power = new Fake ("power");
-    time_item = new Fake ("datetime");
-    tray = new Fake ("sni", false);
-    var manager = Wingpanel.IndicatorManager.get_default ();
-    foreach (var indicator in new Fake[] { power, time_item, tray }) {
-        manager.register_indicator ("/" + indicator.code_name, indicator);
-    }
-    window.present ();
-    spin_until (() => find (panel, typeof (Wingpanel.Widgets.IndicatorEntry)).length == 1 && panel.get_height () > 0);
-
-    Test.add_func ("/afterimage", test_afterimage);
-    Test.add_func ("/without-gala", test_without_gala);
-    Test.add_func ("/background", test_background);
-    Test.add_func ("/focus", test_focus);
-    Test.add_func ("/pointer", test_pointer);
-    Test.add_func ("/scroll", test_scroll);
-    Test.add_func ("/monitor-width", test_monitor_width);
-    Test.add_func ("/gala-leaves", test_gala_leaves);
-    var status = Test.run ();
-    window.destroy ();
-    return status;
+    var suite = new TestSuite ("window");
+    // First: a process is under the afterimage only once
+    suite.add (new TestCase ("afterimage", set_up_under_afterimage, (fixture) => test_afterimage (), tear_down));
+    suite.add (new TestCase ("without-gala", set_up, (fixture) => test_without_gala (), tear_down));
+    suite.add (new TestCase ("background", set_up, (fixture) => test_background (), tear_down));
+    suite.add (new TestCase ("focus", set_up, (fixture) => test_focus (), tear_down));
+    suite.add (new TestCase ("pointer", set_up, (fixture) => test_pointer (), tear_down));
+    suite.add (new TestCase ("scroll", set_up, (fixture) => test_scroll (), tear_down));
+    suite.add (new TestCase ("monitor-width", set_up, (fixture) => test_monitor_width (), tear_down));
+    suite.add (new TestCase ("gala-leaves", set_up, (fixture) => test_gala_leaves (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
+    return Test.run ();
 }

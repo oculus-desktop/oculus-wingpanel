@@ -110,6 +110,30 @@ string bar (Wingpanel.Widgets.Panel panel, int which) {
     return string.joinv (",", names);
 }
 
+/* Fixtures: every case starts with stand-ins that have heard nothing and no indicator registered, and leaves no
+ * window behind */
+void set_up (void* fixture) {
+    shell.grabbed = {};
+    shell.released = {};
+    shell.osd = "";
+    gala.actions = {};
+}
+
+void tear_down (void* fixture) {
+    var manager = Wingpanel.IndicatorManager.get_default ();
+    Wingpanel.Indicator[] left = {};
+    foreach (var indicator in manager.get_indicators ()) left += indicator;
+    // IndicatorBar asks its flow box for 0 children per line when its last indicator goes, which GTK refuses with a
+    // critical
+    var fatal = Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
+    foreach (var indicator in left) manager.deregister_indicator ("/" + indicator.code_name, indicator);
+    Log.set_always_fatal (fatal);
+    foreach (unowned var window in Gtk.Window.list_toplevels ()) {
+        ((Gtk.Window) window).destroy ();
+    }
+    new Settings ("io.elementary.panel.keybindings").reset ("open-menu-notifications");
+}
+
 void test_loading () {
     var manager = Wingpanel.IndicatorManager.get_default ();
     assert_false (manager.has_indicators ());
@@ -186,7 +210,6 @@ void test_panel () {
 
     manager.deregister_indicator ("/keyboard", keyboard);
     spin_until (() => bar (panel, 2) == "quick-settings");
-    window.destroy ();
 }
 
 void test_menu_item () {
@@ -203,7 +226,6 @@ void test_menu_item () {
     item.clicked ();
     spin_until (() => !popover.visible);
     popover.unparent ();
-    window.destroy ();
 }
 
 void test_keybindings () {
@@ -269,10 +291,12 @@ int main (string[] args) {
     Granite.init ();
     serve ();
 
-    Test.add_func ("/loading", test_loading);
-    Test.add_func ("/panel", test_panel);
-    Test.add_func ("/popover-menu-item", test_menu_item);
-    Test.add_func ("/keybindings", test_keybindings);
-    Test.add_func ("/workspaces", test_workspaces);
+    var suite = new TestSuite ("panel");
+    suite.add (new TestCase ("loading", set_up, (fixture) => test_loading (), tear_down));
+    suite.add (new TestCase ("panel", set_up, (fixture) => test_panel (), tear_down));
+    suite.add (new TestCase ("popover-menu-item", set_up, (fixture) => test_menu_item (), tear_down));
+    suite.add (new TestCase ("keybindings", set_up, (fixture) => test_keybindings (), tear_down));
+    suite.add (new TestCase ("workspaces", set_up, (fixture) => test_workspaces (), tear_down));
+    TestSuite.get_root ().add_suite ((owned) suite);
     return Test.run ();
 }
