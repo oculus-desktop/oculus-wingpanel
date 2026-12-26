@@ -39,6 +39,7 @@ public class Wingpanel.Widgets.IndicatorBar : Granite.Bin {
     }
 
     private void update_flow_box_max_children () {
-        flow_box.max_children_per_line = indicator_entries.get_n_items ();
+        // GTK refuses 0, which an empty bar would ask for
+        flow_box.max_children_per_line = uint.max (indicator_entries.get_n_items (), 1);
     }
 }

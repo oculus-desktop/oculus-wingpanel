@@ -123,11 +123,7 @@ void tear_down (void* fixture) {
     var manager = Wingpanel.IndicatorManager.get_default ();
     Wingpanel.Indicator[] left = {};
     foreach (var indicator in manager.get_indicators ()) left += indicator;
-    // IndicatorBar asks its flow box for 0 children per line when its last indicator goes, which GTK refuses with a
-    // critical
-    var fatal = Log.set_always_fatal (LogLevelFlags.LEVEL_ERROR);
     foreach (var indicator in left) manager.deregister_indicator ("/" + indicator.code_name, indicator);
-    Log.set_always_fatal (fatal);
     foreach (unowned var window in Gtk.Window.list_toplevels ()) {
         ((Gtk.Window) window).destroy ();
     }
@@ -212,6 +208,16 @@ void test_panel () {
     spin_until (() => bar (panel, 2) == "quick-settings");
 }
 
+// Criticals are fatal here: a bar whose last indicator goes must not raise one
+void test_empty_bar () {
+    var entries = new ListStore (typeof (Wingpanel.Widgets.IndicatorEntry));
+    var indicator_bar = new Wingpanel.Widgets.IndicatorBar (entries);
+    var popovers = new Wingpanel.Services.PopoverManager ();
+    entries.append (new Wingpanel.Widgets.IndicatorEntry (new Fake ("power"), popovers));
+    entries.remove (0);
+    assert_cmpuint (((Gtk.FlowBox) indicator_bar.child).max_children_per_line, CompareOperator.EQ, 1);
+}
+
 void test_menu_item () {
     var item = new Wingpanel.PopoverMenuItem.with_text ("Settings…");
     assert_cmpstr (((Granite.AccelLabel) item.child).label, CompareOperator.EQ, "Settings…");
@@ -294,6 +300,7 @@ int main (string[] args) {
     var suite = new TestSuite ("panel");
     suite.add (new TestCase ("loading", set_up, (fixture) => test_loading (), tear_down));
     suite.add (new TestCase ("panel", set_up, (fixture) => test_panel (), tear_down));
+    suite.add (new TestCase ("empty-bar", set_up, (fixture) => test_empty_bar (), tear_down));
     suite.add (new TestCase ("popover-menu-item", set_up, (fixture) => test_menu_item (), tear_down));
     suite.add (new TestCase ("keybindings", set_up, (fixture) => test_keybindings (), tear_down));
     suite.add (new TestCase ("workspaces", set_up, (fixture) => test_workspaces (), tear_down));
