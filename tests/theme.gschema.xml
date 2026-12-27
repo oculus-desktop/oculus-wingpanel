@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <!-- The one key the panel reads from oculus-settings-daemon -->
+  <schema path="/io/elementary/settings-daemon/interface/" id="io.elementary.settings-daemon.interface">
+    <key type="s" name="theme">
+      <default>'watson'</default>
+    </key>
+  </schema>
+</schemalist>

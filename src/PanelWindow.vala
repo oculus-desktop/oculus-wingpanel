@@ -36,6 +36,9 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     private bool initialized_background_manager = false;
 
     private Gtk.CssProvider? style_provider = null;
+    private Services.ThemeWatcher theme_watcher;
+    private Services.BackgroundState? background_state = null;
+    private uint transition_duration = 0;
 
     construct {
         popover_manager = new Services.PopoverManager ();
@@ -78,6 +81,20 @@ public class Wingpanel.PanelWindow : Gtk.Window {
                 GtkLayerShell.set_keyboard_mode (this, EXCLUSIVE);
             }
         });
+
+        theme_watcher = new Services.ThemeWatcher ();
+        theme_watcher.changed.connect (() => {
+            if (theme_watcher.solid) {
+                panel.css_classes = {"themed"};
+            } else if (background_state != null) {
+                update_background (background_state, transition_duration);
+            } else {
+                panel.remove_css_class ("themed");
+            }
+        });
+        if (theme_watcher.solid) {
+            panel.css_classes = {"themed"};
+        }
 
         Services.BackgroundManager.get_default ().background_state_changed.connect (update_background);
     }
@@ -233,6 +250,15 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         """.printf (animation_duration);
 
         style_provider.load_from_string (css);
+
+        background_state = state;
+        transition_duration = animation_duration;
+
+        // A solid theme colors the panel itself, whatever is behind it
+        if (theme_watcher.solid) {
+            panel.css_classes = {"themed"};
+            return;
+        }
 
         switch (state) {
             case Services.BackgroundState.DARK :

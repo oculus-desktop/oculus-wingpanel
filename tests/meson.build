@@ -22,7 +22,12 @@ test_plugin = custom_target('plugin',
 test_schemas = custom_target('test-schemas',
     input: '../schemas/io.elementary.desktop.wingpanel.gschema.xml',
     output: 'gschemas.compiled',
-    command: [find_program('glib-compile-schemas'), '--targetdir=@OUTDIR@', meson.project_source_root() / 'schemas'],
+    # The panel's own schema, and the theme key that belongs to the settings daemon
+    command: [
+        find_program('sh'), '-c',
+        'mkdir -p "$1/schema-src" && cp "$2"/schemas/*.xml "$2"/tests/theme.gschema.xml "$1/schema-src" && glib-compile-schemas --targetdir="$1" "$1/schema-src"',
+        'sh', '@OUTDIR@', meson.project_source_root()
+    ],
     build_by_default: false
 )
 
@@ -61,6 +66,7 @@ window_tests = executable('test-window',
     src / 'Services/DisplayConfig.vala',
     src / 'Services/IndicatorManager.vala',
     src / 'Services/PopoverManager.vala',
+    src / 'Services/ThemeWatcher.vala',
     src / 'Services/WMDBus.vala',
     src / 'Widgets/IndicatorBar.vala',
     src / 'Widgets/IndicatorEntry.vala',

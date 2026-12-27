@@ -264,6 +264,27 @@ void test_afterimage () {
     assert_false (Wingpanel.Services.Afterimage.get_default ().showing);
 }
 
+void test_solid_theme () {
+    with_gala ();
+    var theme = new Settings ("io.elementary.settings-daemon.interface");
+    background.state_changed (MAXIMIZED, 0);
+    spin_until (() => panel.has_css_class ("maximized"));
+
+    // Tokyo paints the panel itself, whatever gala says is behind it
+    theme.set_string ("theme", "tokyo");
+    spin_until (() => panel.has_css_class ("themed"));
+    assert_false (panel.has_css_class ("maximized"));
+    background.state_changed (DARK, 0);
+    spin (200);
+    assert_false (panel.has_css_class ("color-light"));
+
+    // And back to what was last said
+    theme.set_string ("theme", "watson");
+    spin_until (() => panel.has_css_class ("color-light"));
+    assert_false (panel.has_css_class ("themed"));
+    theme.reset ("theme");
+}
+
 void test_without_gala () {
     // Nothing to grab the window with: a press on the panel only closes what is open
     press (entry (power));
@@ -423,6 +444,7 @@ int main (string[] args) {
     suite.add (new TestCase ("afterimage", set_up_under_afterimage, (fixture) => test_afterimage (), tear_down));
     suite.add (new TestCase ("without-gala", set_up, (fixture) => test_without_gala (), tear_down));
     suite.add (new TestCase ("background", set_up, (fixture) => test_background (), tear_down));
+    suite.add (new TestCase ("solid-theme", set_up, (fixture) => test_solid_theme (), tear_down));
     suite.add (new TestCase ("focus", set_up, (fixture) => test_focus (), tear_down));
     suite.add (new TestCase ("pointer", set_up, (fixture) => test_pointer (), tear_down));
     suite.add (new TestCase ("scroll", set_up, (fixture) => test_scroll (), tear_down));

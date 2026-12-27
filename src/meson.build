@@ -5,6 +5,7 @@ wingpanel_files = files(
     'Services/DisplayConfig.vala',
     'Services/IndicatorManager.vala',
     'Services/PopoverManager.vala',
+    'Services/ThemeWatcher.vala',
     'Services/Afterimage.vala',
     'Services/WMDBus.vala',
     'Widgets/IndicatorEntry.vala',
