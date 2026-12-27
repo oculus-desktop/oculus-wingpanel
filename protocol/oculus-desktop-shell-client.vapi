@@ -30,4 +30,11 @@ namespace OculusDesktop {
         public void add_blur (uint left, uint right, uint top, uint bottom, uint clip_radius);
         public void remove_blur ();
     }
+
+    [CCode (cheader_filename = "oculus-desktop-shell-v1-client-protocol.h", cname = "struct oculus_panel_attach_v1", cprefix = "oculus_panel_attach_v1_", free_function = "oculus_panel_attach_v1_destroy")]
+    public class PanelAttach : Wl.Proxy {
+        [CCode (cheader_filename = "oculus-desktop-shell-v1-client-protocol.h", cname = "oculus_panel_attach_v1_interface")]
+        public static Wl.Interface iface;
+        public void attach (Wl.Surface surface);
+    }
 }

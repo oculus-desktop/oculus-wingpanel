@@ -8,9 +8,15 @@ wingpanel_files = files(
     'Services/ThemeWatcher.vala',
     'Services/Afterimage.vala',
     'Services/WMDBus.vala',
+    'Services/RemoteIndicator.vala',
+    'Services/RemoteIndicatorAccess.vala',
+    'Services/RemoteIndicatorService.vala',
     'Widgets/IndicatorEntry.vala',
     'Widgets/IndicatorBar.vala',
-    'Widgets/Panel.vala'
+    'Widgets/Panel.vala',
+    'Child/ChildApplication.vala',
+    'Child/ChildPanel.vala',
+    'Child/ChildWindow.vala'
 )
 
 # gtk4-layer-shell has to be linked before libwayland-client, or it can't hook into it

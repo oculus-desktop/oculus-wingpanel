@@ -117,6 +117,8 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
             }
         });
 
+        popover_manager.cycle_requested.connect ((backward) => cycle (backward ? Gtk.DirectionType.TAB_BACKWARD : Gtk.DirectionType.TAB_FORWARD));
+
         var cycle_action = new SimpleAction ("cycle", null);
         cycle_action.activate.connect (() => cycle (TAB_FORWARD));
 
@@ -161,12 +163,15 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
             return;
         }
 
-        IndicatorEntry? sibling;
-        if (direction == TAB_FORWARD) {
-            sibling = get_next_indicator (current);
-        } else {
-            sibling = get_previous_indicator (current);
-        }
+        // Step over what another process draws and cannot be asked to open
+        IndicatorEntry? sibling = current;
+        do {
+            var previous = sibling;
+            sibling = direction == TAB_FORWARD ? get_next_indicator (previous) : get_previous_indicator (previous);
+            if (sibling == previous) {
+                sibling = null;
+            }
+        } while (sibling != null && sibling.base_indicator is Services.RemoteIndicator && !sibling.can_open);
 
         if (sibling != null) {
             popover_manager.current_indicator = sibling;
@@ -246,6 +251,11 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
                 indicator_entry_to_toggle = indicator_entry;
                 break;
             }
+        }
+
+        if (indicator_entry_to_toggle != null && indicator_entry_to_toggle.base_indicator is Services.RemoteIndicator
+            && !indicator_entry_to_toggle.can_open) {
+            return;
         }
 
         popover_manager.current_indicator = (

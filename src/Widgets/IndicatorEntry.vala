@@ -37,6 +37,14 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         }
     }
 
+    /** Whether there is a popover to open, ours or another process's */
+    public bool can_open {
+        get {
+            var remote = base_indicator as Services.RemoteIndicator;
+            return remote != null ? remote.can_open : indicator_widget != null;
+        }
+    }
+
     public bool should_show_indicator {
         get {
             return revealer.reveal_child || revealer.child_revealed;
@@ -93,6 +101,10 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         child = revealer;
 
         base_indicator.close.connect (() => popover_manager.current_indicator = null);
+
+        if (base_indicator is Services.RemoteIndicator) {
+            connect_remote ((Services.RemoteIndicator) base_indicator);
+        }
 
         // Oculus: the highlight is derived from the popover manager's state by every entry, instead of the manager
         // clearing it on the previous entry only (elementary/wingpanel#748). Only CHECKED is touched, never the
@@ -152,6 +164,34 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         }
 
         set_reveal (base_indicator.visible);
+    }
+
+    /* What another process reports of an indicator it draws; its surface is over ours, so we see none of it */
+    private void connect_remote (Services.RemoteIndicator remote) {
+        remote.open_requested.connect (() => popover_manager.current_indicator = this);
+        remote.close_requested.connect (close_if_current);
+        remote.closed_by_client.connect ((serial) => {
+            if (serial == remote.serial) {
+                close_if_current ();
+            }
+        });
+        remote.cycle_requested.connect ((backward) => {
+            if (popover_manager.current_indicator == this) {
+                popover_manager.cycle_requested (backward);
+            }
+        });
+        remote.entered.connect (() => {
+            // Scrubbing: what cannot be opened from here still closes what is open
+            if (popover_manager.current_indicator != null && popover_manager.current_indicator != this) {
+                popover_manager.current_indicator = remote.can_open ? this : null;
+            }
+        });
+    }
+
+    private void close_if_current () {
+        if (popover_manager.current_indicator == this) {
+            popover_manager.current_indicator = null;
+        }
     }
 
     /** The indicators that register in the greeter (see get_indicator () of each panel plugin) */

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema path="/io/elementary/desktop/wingpanel/" id="io.elementary.desktop.wingpanel" gettext-domain="wingpanel">
+    <key type="as" name="developer-indicators">
+      <default>[]</default>
+      <summary>Apps that may add an indicator without having been allowed in Software.</summary>
+      <description>For developing an app's indicator: the app IDs listed here are not checked.</description>
+    </key>
     <key type="b" name="use-transparency">
       <default>true</default>
       <summary>Sets if the panel uses transparency.</summary>

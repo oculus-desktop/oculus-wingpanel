@@ -71,14 +71,9 @@ public class Wingpanel.PanelWindow : Gtk.Window {
 
         popover_manager.notify["indicator-open"].connect (() => {
             if (!popover_manager.indicator_open) {
-                GtkLayerShell.set_keyboard_mode (this, ON_DEMAND);
                 Services.BackgroundManager.get_default ().restore_window ();
-                return;
             } else {
                 Services.BackgroundManager.get_default ().remember_window ();
-
-                // Keyboard activation of an indicator has no click that would give the panel the focus
-                GtkLayerShell.set_keyboard_mode (this, EXCLUSIVE);
             }
         });
 
@@ -95,6 +90,13 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         if (theme_watcher.solid) {
             panel.css_classes = {"themed"};
         }
+
+        popover_manager.notify["current-indicator"].connect (() => {
+            // Keyboard activation of an indicator has no click that would give the panel the focus. A popover that
+            // another process draws needs the keyboard there instead, and asks for it itself.
+            var ours = popover_manager.indicator_open && !popover_manager.remote_open;
+            GtkLayerShell.set_keyboard_mode (this, ours ? GtkLayerShell.KeyboardMode.EXCLUSIVE : GtkLayerShell.KeyboardMode.ON_DEMAND);
+        });
 
         Services.BackgroundManager.get_default ().background_state_changed.connect (update_background);
     }
@@ -185,7 +187,8 @@ public class Wingpanel.PanelWindow : Gtk.Window {
 
     private void on_toplevel_state_changed (Object obj, ParamSpec pspec) requires (obj is Gdk.Toplevel) {
         unowned var toplevel = (Gdk.Toplevel) obj;
-        if (!(Gdk.ToplevelState.FOCUSED in toplevel.state)) {
+        // A remote popover takes the focus from the panel; its own process says when it goes
+        if (!(Gdk.ToplevelState.FOCUSED in toplevel.state) && !popover_manager.remote_open) {
             popover_manager.current_indicator = null;
         }
     }

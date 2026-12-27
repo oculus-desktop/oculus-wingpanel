@@ -28,6 +28,7 @@ public class Wingpanel.Application : Gtk.Application {
     };
 
     private PanelWindow panel_window;
+    private Services.RemoteIndicatorService? remote_indicators = null;
 
     construct {
         flags = ApplicationFlags.HANDLES_COMMAND_LINE;
@@ -45,6 +46,7 @@ public class Wingpanel.Application : Gtk.Application {
             // Before any indicator exists: they follow it (see IndicatorEntry)
             Services.Afterimage.get_default ();
             IndicatorManager.get_default ().initialize (ServerType.SESSION);
+            start_remote_indicators ();
         }
 
         if (options.contains (TOGGLE_INDICATOR_ACTION_NAME)) {
@@ -80,11 +82,31 @@ public class Wingpanel.Application : Gtk.Application {
         helper.add_keybinding ("open-menu-notifications", keybinding_settings, open_notifications_action);
     }
 
+    /* Indicators that other processes draw: none on the login screen */
+    private void start_remote_indicators () {
+        unowned var connection = get_dbus_connection ();
+        if (remote_indicators != null || connection == null) {
+            return;
+        }
+
+        remote_indicators = new Services.RemoteIndicatorService (new Services.RemoteIndicatorAccess ());
+        try {
+            remote_indicators.start (connection);
+        } catch (IOError e) {
+            warning ("Apps cannot add indicators: %s", e.message);
+        }
+    }
+
     protected override void activate () {
         /* Do nothing */
     }
 
     public static int main (string[] args) {
+        // A process of its own, apart from the running panel
+        if (Child.ChildApplication.wanted (args)) {
+            return new Child.ChildApplication ().run_indicator (args);
+        }
+
         return new Wingpanel.Application ().run (args);
     }
 }

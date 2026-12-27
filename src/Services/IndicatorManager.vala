@@ -85,6 +85,14 @@ public class Wingpanel.IndicatorManager : GLib.Object {
         find_plugins (base_folder);
     }
 
+    /**
+     * Loads one module and nothing else, for a process that shows a single indicator (see Wingpanel.Child).
+     */
+    public void load_module (string path, ServerType server_type) {
+        this.server_type = server_type;
+        load (path);
+    }
+
     private void load (string path) {
         if (!Module.supported ()) {
             error ("Wingpanel is not supported by this system!");

@@ -7,6 +7,15 @@
 public class Wingpanel.Services.PopoverManager : Object {
     public bool indicator_open { get; private set; default = false; }
 
+    /** Another process draws the open popover, and it is that process that needs the keyboard */
+    public bool remote_open {
+        get {
+            return _current_indicator != null && _current_indicator.base_indicator is RemoteIndicator;
+        }
+    }
+
+    public signal void cycle_requested (bool backward);
+
     private Gtk.Popover popover;
 
     private Wingpanel.Widgets.IndicatorEntry? _current_indicator = null;
@@ -37,11 +46,14 @@ public class Wingpanel.Services.PopoverManager : Object {
             old.display_widget.has_tooltip = true;
             old.base_indicator.closed ();
 
-            if (value == null) {
-                popover.popdown ();
-            }
+            // A remote indicator never had our popover
+            if (popover.get_parent () == old) {
+                if (value == null || value.base_indicator is RemoteIndicator) {
+                    popover.popdown ();
+                }
 
-            popover.unparent ();
+                popover.unparent ();
+            }
         }
 
         if (value == null) {
@@ -54,6 +66,12 @@ public class Wingpanel.Services.PopoverManager : Object {
         }
 
         value.display_widget.has_tooltip = false;
+
+        if (value.base_indicator is RemoteIndicator) {
+            // Which asks its process to show its own popover
+            value.base_indicator.opened ();
+            return;
+        }
 
         popover.child = value.indicator_widget;
         popover.set_parent (value);

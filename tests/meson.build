@@ -41,6 +41,7 @@ if dbus_daemon.found()
             src / 'Services/BackgroundManager.vala',
             src / 'Services/IndicatorManager.vala',
             src / 'Services/PopoverManager.vala',
+            src / 'Services/RemoteIndicator.vala',
             src / 'Services/WMDBus.vala',
             src / 'Widgets/IndicatorBar.vala',
             src / 'Widgets/IndicatorEntry.vala',
@@ -58,6 +59,36 @@ if dbus_daemon.found()
 endif
 
 
+remote_indicator_tests = executable('test-remote-indicator',
+    'RemoteIndicatorTest.vala',
+    src / 'Child/ChildPanel.vala',
+    src / 'Services/Afterimage.vala',
+    src / 'Services/BackgroundManager.vala',
+    src / 'Services/IndicatorManager.vala',
+    src / 'Services/PopoverManager.vala',
+    src / 'Services/RemoteIndicator.vala',
+    src / 'Services/RemoteIndicatorAccess.vala',
+    src / 'Services/RemoteIndicatorService.vala',
+    src / 'Services/WMDBus.vala',
+    src / 'Widgets/IndicatorBar.vala',
+    src / 'Widgets/IndicatorEntry.vala',
+    src / 'Widgets/Panel.vala',
+    dependencies: [libwingpanel_lib_dep, gtk_dep, granite_dep, posix_dep, config_vapi],
+    include_directories: include_directories('.'),
+    build_by_default: false
+)
+
+if dbus_daemon.found()
+    test('remote-indicator', remote_indicator_tests,
+        depends: test_schemas,
+        env: [
+            'GSETTINGS_SCHEMA_DIR=' + meson.current_build_dir(),
+            'GSETTINGS_BACKEND=memory'
+        ]
+    )
+endif
+
+
 window_tests = executable('test-window',
     'WindowTest.vala',
     src / 'PanelWindow.vala',
@@ -67,6 +98,7 @@ window_tests = executable('test-window',
     src / 'Services/IndicatorManager.vala',
     src / 'Services/PopoverManager.vala',
     src / 'Services/ThemeWatcher.vala',
+    src / 'Services/RemoteIndicator.vala',
     src / 'Services/WMDBus.vala',
     src / 'Widgets/IndicatorBar.vala',
     src / 'Widgets/IndicatorEntry.vala',
