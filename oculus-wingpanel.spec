@@ -84,6 +84,9 @@ xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- meson test -C %{_vpat
 %{_datadir}/icons/hicolor/scalable/apps/com.oculusdesktop.wingpanel.svg
 %{_metainfodir}/com.oculusdesktop.wingpanel.metainfo.xml
 
+%files gala
+%{_libdir}/gala/plugins/libwingpanel-interface.so
+
 %files devel
 %{_includedir}/wingpanel-9/
 %{_libdir}/libwingpanel-9.so
