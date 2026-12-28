@@ -1,0 +1,95 @@
+* Mon Dec 28 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-23
+- chore: merge upstream elementary/wingpanel (c002b252)
+- README: Don't include archived indicators (#763)
+
+* Mon Dec 28 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-22
+- test: a sandboxed indicator can reach the panel attach protocol
+
+* Mon Dec 28 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-21
+- perf: keep the panel's main loop free
+
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-20
+- feat: show panel indicators that Flatpak apps run in their own sandbox
+
+* Sun Dec 27 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-19
+- feat: a solid panel under Tokyo, and the theme's corners
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-18
+- fix: don't ask an empty indicator bar for 0 children per line
+
+* Sat Dec 26 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-17
+- test: give the panel and window cases GLib fixtures
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-16
+- test: give each test program a GTestDBus bus of its own
+- test: use GLib's test assertions
+- test: cover the panel window, background and monitor layout
+
+* Fri Dec 25 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-15
+- ci: release from a green main
+- test: cover the panel, indicator loading and keybindings; run tests in CI
+
+* Thu Dec 24 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-14
+- Show the weather indicator beside the clock
+
+* Wed Dec 23 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-13
+- Merge upstream elementary changes, and take upstream's library version: the soname is now libwingpanel-9.so.0
+
+* Wed Dec 23 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-12
+- Give tray items the same cell as native indicators; slightly narrower indicator padding
+
+* Mon Dec 21 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-11
+- Poll gala for the afterimage and give up after 10 s so held indicators always appear
+
+* Mon Dec 21 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-11
+- Show the indicators the login screen had at once after signing in, then slide in the rest
+
+* Fri Dec 18 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-9
+- Temporarily log what each press on the panel lands on, to find why an indicator sometimes ignores input
+
+* Fri Dec 18 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-8
+- Merge upstream elementary changes: mutter 51 support (replaces the downstream patch), settings-toggle style
+- Publish the panel's Gala interface as com.oculusdesktop.gala.WingpanelInterface
+
+* Thu Dec 17 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-7
+- Fix a panel item staying highlighted after its popover closed or another item took over (elementary/wingpanel#748)
+
+* Wed Dec 16 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-6
+- Move headers, bindings and pkg-config file into a -devel package
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-5
+- Follow Gala's unified D-Bus names (com.oculusdesktop.gala.*)
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-4
+- Use wlr-layer-shell through gtk4-layer-shell instead of the Pantheon panel protocol
+
+* Tue Dec 15 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-3
+- The panel is sized for the primary monitor, so it no longer ends up at another monitor's width at startup with a laptop and a wider external display
+
+* Wed Dec 09 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-2
+- Merge upstream elementary changes of 2026-12-09: release notes and translations
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 27.0-1
+- Oculus Desktop 27.0: version and tag 27.0-1 (upstream base 8.0.4); app IDs are com.oculusdesktop.*
+
+* Sat Dec 05 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-7
+- Indicators without a popover widget (the tray) no longer open an empty popover (27.0-1)
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-6
+- Ship the upstream license text with the package
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-5
+- AppStream metadata: drop the stock screenshots that still show elementary OS or an empty state
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-4
+- AppStream metadata: serve screenshots from the Oculus repository and drop upstream issue links from release notes
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-3
+- AppStream metadata: developer is the Oculus Desktop Project, crediting upstream work by elementary, Inc.
+
+* Fri Dec 04 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-2
+- AppStream metadata: drop elementary.io donation/translate/contact links; point homepage, help and bug tracker at Oculus Desktop
+
+* Thu Dec 03 2026 Oculus Desktop <noreply@oculus-desktop.invalid> - 8.0.4-1
+- Initial package from tag 8.0.4
+

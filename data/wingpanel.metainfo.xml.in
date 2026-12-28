@@ -13,11 +13,6 @@
   </description>
   <compulsory_for_desktop>Pantheon</compulsory_for_desktop>
 
-  <screenshots>
-    <screenshot type="default">
-      <image>https://raw.githubusercontent.com/oculus-desktop/oculus-desktop/HEAD/data/screenshot.png</image>
-    </screenshot>
-  </screenshots>
 
   <provides>
     <binary>com.oculusdesktop.wingpanel</binary>
