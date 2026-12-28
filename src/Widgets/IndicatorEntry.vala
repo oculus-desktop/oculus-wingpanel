@@ -51,6 +51,18 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         }
     }
 
+    // Kept from the first use on, so that the plugin's widgets stay rooted between openings
+    private Gtk.Popover? popover = null;
+    /** Whether prepare_popover () has nothing left to do */
+    public bool popover_prepared { get; private set; default = false; }
+
+    /** Whether it has yet to appear because the afterimage is (or may be) still up */
+    public bool waiting {
+        get {
+            return held;
+        }
+    }
+
     private Gtk.Revealer revealer;
     // Straight after the login screen the indicators it did not have wait for the afterimage to go
     private bool held = false;
@@ -138,14 +150,86 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
         add_controller (motion_controller);
 
         motion_controller.enter.connect (() => {
-            // If something is open and it's not us, open us. This implements the scrubbing behavior
-            if (indicator_widget != null && popover_manager.current_indicator != null && popover_manager.current_indicator != this) {
+            // If something is open and it's not us, open us. This implements the scrubbing behavior. The plugin builds
+            // its popover when asked for it, so with nothing open do not even ask.
+            if (popover_manager.current_indicator != null && popover_manager.current_indicator != this && indicator_widget != null) {
                 popover_manager.current_indicator = this;
             }
         });
 
-        // The login screen had these, so they are in the picture gala shows: here at once, not sliding in again
         var afterimage = Services.Afterimage.get_default ();
+        if (afterimage.known) {
+            follow_afterimage ();
+        } else {
+            held = true;
+            afterimage.notify["known"].connect (follow_afterimage);
+        }
+
+        set_reveal (base_indicator.visible);
+    }
+
+    /** Builds the popover ahead of its first use. Another process draws a remote indicator's */
+    public void prepare_popover () {
+        popover_prepared = true;
+        if (display_widget != null && !(base_indicator is Services.RemoteIndicator) && indicator_widget != null) {
+            ensure_popover ();
+        }
+    }
+
+    public void popup () {
+        ensure_popover ();
+        popover.popup ();
+    }
+
+    /** Puts the plugin's widget into the popover, without showing it */
+    public void ensure_popover () {
+        popover_prepared = true;
+        if (popover != null) {
+            return;
+        }
+
+        popover = new Gtk.Popover () {
+            child = indicator_widget,
+            has_arrow = false,
+            position = BOTTOM,
+            autohide = false
+        };
+        popover.add_css_class ("indicator");
+        popover.closed.connect (on_popover_closed);
+        popover.set_parent (this);
+    }
+
+    public void popdown () {
+        if (popover != null) {
+            popover.popdown ();
+        }
+    }
+
+    /** Lets go of the plugin's widget, which outlives this entry */
+    public void drop_popover () {
+        if (popover != null) {
+            popover.closed.disconnect (on_popover_closed);
+            popover.child = null;
+            popover.unparent ();
+            popover = null;
+        }
+    }
+
+    public override void dispose () {
+        drop_popover ();
+        base.dispose ();
+    }
+
+    // Our own popdown () comes after current_indicator has moved on; this is a popover that went by itself
+    private void on_popover_closed () {
+        close_if_current ();
+    }
+
+    /* The login screen had some of these, so they are in the picture gala shows: here at once, not sliding in again.
+     * The others wait for the picture to go */
+    private void follow_afterimage () {
+        var afterimage = Services.Afterimage.get_default ();
+        held = false;
         if (afterimage.showing) {
             if (shown_in_greeter (base_indicator.code_name)) {
                 var duration = revealer.transition_duration;
@@ -156,14 +240,16 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
                 });
             } else {
                 held = true;
-                afterimage.finished.connect (() => {
-                    held = false;
-                    set_reveal (held_reveal);
-                });
+                afterimage.finished.connect (release_hold);
             }
         }
 
-        set_reveal (base_indicator.visible);
+        set_reveal (held_reveal);
+    }
+
+    private void release_hold () {
+        held = false;
+        set_reveal (held_reveal);
     }
 
     /* What another process reports of an indicator it draws; its surface is over ours, so we see none of it */

@@ -30,10 +30,10 @@ namespace Wingpanel.Services {
     public interface InterfaceBus : Object {
         public signal void state_changed (BackgroundState state, uint animation_duration);
 
-        public abstract void initialize (int panel_height) throws GLib.Error;
-        public abstract void remember_focused_window () throws GLib.Error;
-        public abstract void restore_focused_window () throws GLib.Error;
-        public abstract bool begin_grab_focused_window (int x, int y) throws GLib.Error;
+        public abstract async void initialize (int panel_height) throws GLib.Error;
+        public abstract async void remember_focused_window () throws GLib.Error;
+        public abstract async void restore_focused_window () throws GLib.Error;
+        public abstract async bool begin_grab_focused_window (int x, int y) throws GLib.Error;
     }
 
     public class BackgroundManager : Object {
@@ -43,16 +43,12 @@ namespace Wingpanel.Services {
         private static BackgroundManager? instance = null;
 
         private InterfaceBus? bus = null;
+        // Counts gala's comings and goings, so that a connection made for an earlier one is dropped
+        private uint generation = 0;
 
         // Latest state as sent from Gala
         private BackgroundState current_state = BackgroundState.LIGHT;
         private bool use_transparency = true;
-
-        private bool bus_available {
-            get {
-                return bus != null;
-            }
-        }
 
         private int panel_height;
 
@@ -77,48 +73,60 @@ namespace Wingpanel.Services {
             use_transparency = panel_settings.get_boolean ("use-transparency");
         }
 
+        // The connection sends these in the order they are made
         public void remember_window () {
-            if (!bus_available) {
+            remember.begin ();
+        }
+
+        public void restore_window () {
+            restore.begin ();
+        }
+
+        public void begin_grab_focused_window (int x, int y) {
+            grab.begin (x, y);
+        }
+
+        private async void remember () {
+            if (bus == null) {
                 return;
             }
 
             try {
-                bus.remember_focused_window ();
+                yield bus.remember_focused_window ();
             } catch (Error e) {
                 warning ("Remembering focused window failed: %s", e.message);
             }
         }
 
-        public void restore_window () {
-            if (!bus_available) {
+        private async void restore () {
+            if (bus == null) {
                 return;
             }
 
             try {
-                bus.restore_focused_window ();
+                yield bus.restore_focused_window ();
             } catch (Error e) {
                 warning ("Restoring last focused window failed: %s", e.message);
             }
         }
 
-        public bool begin_grab_focused_window (int x, int y) {
-            if (!bus_available) {
-                return false;
+        private async void grab (int x, int y) {
+            if (bus == null) {
+                return;
             }
 
             try {
-                return bus.begin_grab_focused_window (x, y);
+                yield bus.begin_grab_focused_window (x, y);
             } catch (Error e) {
                 warning ("Grabbing focused window failed: %s", e.message);
             }
-
-            return false;
         }
 
         public void start_watching_dbus () {
             Bus.watch_name (SESSION, DBUS_NAME, NONE,
-                () => connect_dbus (),
+                () => connect_dbus.begin (),
                 () => {
+                    generation++;
                     bus = null;
                     // If the Gala bus is unavailable or vanishes, fall back to maximized style,
                     // as this is most visible on all backgrounds
@@ -126,22 +134,35 @@ namespace Wingpanel.Services {
                 });
         }
 
-        private void connect_dbus () {
+        private async void connect_dbus () {
             debug ("Connecting to %s with panel size %d", DBUS_NAME, panel_height);
 
+            var attempt = ++generation;
+            InterfaceBus proxy;
             try {
-                bus = Bus.get_proxy_sync (BusType.SESSION, DBUS_NAME, DBUS_PATH);
-                bus.initialize (panel_height);
+                proxy = yield Bus.get_proxy (BusType.SESSION, DBUS_NAME, DBUS_PATH);
             } catch (Error e) {
                 warning ("Connecting to \"%s\" failed: %s", DBUS_NAME, e.message);
+                return;
             }
 
-            bus.state_changed.connect ((state, animation_duration) => {
+            if (attempt != generation) {
+                return;
+            }
+
+            // Before initialize, after which gala may report at any time
+            proxy.state_changed.connect ((state, animation_duration) => {
                 current_state = state;
                 state_updated (animation_duration);
             });
-
+            bus = proxy;
             state_updated ();
+
+            try {
+                yield proxy.initialize (panel_height);
+            } catch (Error e) {
+                warning ("Connecting to \"%s\" failed: %s", DBUS_NAME, e.message);
+            }
         }
 
         private void state_updated (uint animation_duration = Granite.TRANSITION_DURATION_IN_PLACE) {

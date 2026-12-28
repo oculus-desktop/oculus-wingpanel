@@ -25,6 +25,7 @@ public class Wingpanel.Child.ChildWindow : Gtk.Window {
 
     public ChildPanel panel { get; construct; }
 
+    private Services.WaylandRegistry? wayland_registry = null;
     private OculusDesktop.PanelAttach? attach = null;
 
     public ChildWindow (ChildPanel panel) {
@@ -153,27 +154,36 @@ public class Wingpanel.Child.ChildWindow : Gtk.Window {
             return;
         }
 
-        unowned var wl_display = ((Gdk.Wayland.Display) get_display ()).get_wl_display ();
-        if (attach == null) {
-            registry_listener.global = registry_handle_global;
-            var registry = wl_display.get_registry ();
-            registry.add_listener (registry_listener, this);
-            wl_display.roundtrip ();
+        if (wayland_registry == null) {
+            wayland_registry = new Services.WaylandRegistry (((Gdk.Wayland.Display) get_display ()).get_wl_display ());
+            wayland_registry.global.connect (registry_handle_global);
+            wayland_registry.done.connect (() => {
+                if (attach == null) {
+                    warning ("This compositor cannot keep the indicator with the panel");
+                }
+            });
+            return;
         }
 
         if (attach != null) {
-            attach.attach (surface.get_wl_surface ());
-            wl_display.flush ();
-        } else {
-            warning ("This compositor cannot keep the indicator with the panel");
+            attach_surface (surface);
         }
+    }
+
+    private void attach_surface (Gdk.Wayland.Surface surface) {
+        attach.attach (surface.get_wl_surface ());
+        ((Gdk.Wayland.Display) get_display ()).get_wl_display ().flush ();
     }
 
     private void registry_handle_global (Wl.Registry registry, uint32 name, string @interface, uint32 version) {
-        if (@interface == "oculus_panel_attach_v1") {
-            attach = registry.bind<OculusDesktop.PanelAttach> (name, ref OculusDesktop.PanelAttach.iface, 1);
+        if (@interface != "oculus_panel_attach_v1") {
+            return;
+        }
+
+        attach = registry.bind<OculusDesktop.PanelAttach> (name, ref OculusDesktop.PanelAttach.iface, 1);
+        var surface = get_surface () as Gdk.Wayland.Surface;
+        if (surface != null && ((Gdk.Surface) surface).mapped) {
+            attach_surface (surface);
         }
     }
-
-    private static Wl.RegistryListener registry_listener;
 }

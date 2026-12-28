@@ -56,6 +56,10 @@ public class Wingpanel.IndicatorManager : GLib.Object {
      */
     public void initialize (ServerType server_type) {
         this.server_type = server_type;
+        if (server_type == ServerType.GREETER) {
+            // Before any indicator exists: they follow it (see IndicatorEntry)
+            Services.Afterimage.never_covers ();
+        }
 
         /* load indicators */
         var base_folder = File.new_for_path (Build.INDICATORS_DIR);

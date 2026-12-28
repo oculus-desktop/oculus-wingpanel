@@ -5,10 +5,12 @@
 
 [DBus (name = "org.gnome.Mutter.DisplayConfig")]
 public interface Wingpanel.Services.DisplayConfig : Object {
-    private static bool? _is_logical_layout = null;
+    // What holds until mutter has answered
+    private static bool _is_logical_layout = true;
     private static DisplayConfig? proxy = null;
     private static string? _primary_connector = null;
     private static bool initialized = false;
+    private static uint latest_request = 0;
 
     /** Notifies after the monitor configuration changed and the cached values were refreshed. */
     public static DisplayConfigEvents events {
@@ -24,7 +26,7 @@ public interface Wingpanel.Services.DisplayConfig : Object {
 
     public static bool is_logical_layout () {
         if (!initialized) {
-            init ();
+            init.begin ();
         }
 
         return _is_logical_layout;
@@ -33,39 +35,40 @@ public interface Wingpanel.Services.DisplayConfig : Object {
     /** Connector name of the primary monitor, the one Gala puts the panel on. null if unknown. */
     public static string? get_primary_connector () {
         if (!initialized) {
-            init ();
+            init.begin ();
         }
 
         return _primary_connector;
     }
 
-    private static void init () {
+    private static async void init () {
         initialized = true;
         try {
-            proxy = Bus.get_proxy_sync (BusType.SESSION, "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig");
-            proxy.monitors_changed.connect (() => {
-                update ();
-                events.changed ();
-            });
+            proxy = yield Bus.get_proxy (BusType.SESSION, "org.gnome.Mutter.DisplayConfig", "/org/gnome/Mutter/DisplayConfig");
         } catch (Error e) {
-            critical (e.message);
-            _is_logical_layout = true;
+            warning (e.message);
             return;
         }
 
-        update ();
+        proxy.monitors_changed.connect (() => update.begin ());
+        yield update ();
     }
 
-    private static void update () {
+    private static async void update () {
+        var request = ++latest_request;
         uint current_serial;
         MutterReadMonitor[] mutter_monitors;
         MutterReadLogicalMonitor[] mutter_logical_monitors;
         GLib.HashTable<string, GLib.Variant> properties;
         try {
-            proxy.get_current_state (out current_serial, out mutter_monitors, out mutter_logical_monitors, out properties);
+            yield proxy.get_current_state (out current_serial, out mutter_monitors, out mutter_logical_monitors, out properties);
         } catch (Error e) {
-            critical (e.message);
-            _is_logical_layout = true;
+            warning (e.message);
+            return;
+        }
+
+        // The monitors have changed again since this was asked: the later answer counts
+        if (request != latest_request) {
             return;
         }
 
@@ -84,10 +87,12 @@ public interface Wingpanel.Services.DisplayConfig : Object {
                 break;
             }
         }
+
+        events.changed ();
     }
 
     public signal void monitors_changed ();
-    public abstract void get_current_state (out uint serial, out MutterReadMonitor[] monitors, out MutterReadLogicalMonitor[] logical_monitors, out GLib.HashTable<string, GLib.Variant> properties) throws Error;
+    public abstract async void get_current_state (out uint serial, out MutterReadMonitor[] monitors, out MutterReadLogicalMonitor[] logical_monitors, out GLib.HashTable<string, GLib.Variant> properties) throws Error;
 }
 
 public class Wingpanel.Services.DisplayConfigEvents : Object {

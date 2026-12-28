@@ -7,6 +7,7 @@ extern void assert_cmpint64 (int64 n1, CompareOperator cmp, int64 n2);
 class Fake : Wingpanel.Indicator {
     public int opens = 0;
     public int closes = 0;
+    public int builds = 0;
     public Gtk.Label display = new Gtk.Label ("");
     public Gtk.Label? popover;
 
@@ -16,7 +17,7 @@ class Fake : Wingpanel.Indicator {
     }
 
     public override Gtk.Widget get_display_widget () { return display; }
-    public override Gtk.Widget? get_widget () { return popover; }
+    public override Gtk.Widget? get_widget () { builds++; return popover; }
     public override void opened () { opens++; }
     public override void closed () { closes++; }
 }
@@ -208,6 +209,188 @@ void test_panel () {
     spin_until (() => bar (panel, 2) == "quick-settings");
 }
 
+T? controller<T> (Gtk.Widget widget) {
+    var controllers = widget.observe_controllers ();
+    for (uint i = 0; i < controllers.get_n_items (); i++) {
+        var item = controllers.get_item (i);
+        if (item.get_type () == typeof (T)) return (T) item;
+    }
+    return null;
+}
+
+void hover (Wingpanel.Widgets.IndicatorEntry entry) {
+    Signal.emit_by_name (controller<Gtk.EventControllerMotion> (entry), "enter", 1.0, 1.0);
+}
+
+void spin (uint ms) {
+    var until = get_monotonic_time () + ms * TimeSpan.MILLISECOND;
+    spin_until (() => get_monotonic_time () > until);
+}
+
+void test_hover_builds_nothing () {
+    var popovers = new Wingpanel.Services.PopoverManager ();
+    var sound = new Fake ("sound");
+    var power = new Fake ("power");
+    var box = new Gtk.Box (HORIZONTAL, 0);
+    var first = new Wingpanel.Widgets.IndicatorEntry (sound, popovers);
+    var second = new Wingpanel.Widgets.IndicatorEntry (power, popovers);
+    box.append (first);
+    box.append (second);
+    var window = new Gtk.Window () { child = box };
+    window.present ();
+
+    hover (first);
+    hover (second);
+    assert_cmpint (sound.builds + power.builds, CompareOperator.EQ, 0);
+
+    // With a popover open, moving onto another opens that one
+    popovers.current_indicator = first;
+    hover (second);
+    assert_true (popovers.current_indicator == second);
+    assert_cmpint (power.builds, CompareOperator.EQ, 1);
+    popovers.current_indicator = null;
+}
+
+void test_popovers_stay_rooted () {
+    var manager = Wingpanel.IndicatorManager.get_default ();
+    var popovers = new Wingpanel.Services.PopoverManager ();
+    var panel = new Wingpanel.Widgets.Panel (popovers);
+    var window = new Gtk.Window () { child = panel, default_width = 800 };
+    window.present ();
+    var power = new Fake ("power");
+    var keyboard = new Fake ("keyboard");
+    manager.register_indicator ("/power", power);
+    manager.register_indicator ("/keyboard", keyboard);
+    spin_until (() => bar (panel, 2) == "keyboard,power");
+
+    var unroots = 0;
+    // (disconnected again below: it holds on to the panel through this function's other closures)
+    var watch = power.popover.notify["root"].connect (() => {
+        if (power.popover.get_root () == null) unroots++;
+    });
+
+    panel.toggle_indicator ("power");
+    assert_true (power.popover.get_mapped ());
+    panel.toggle_indicator ("power");
+    assert_false (power.popover.get_mapped ());
+    assert_nonnull (power.popover.get_root ());
+
+    // Scrubbing from one to the other and back
+    panel.toggle_indicator ("power");
+    panel.activate_action_variant ("panel.cycle-back", null);
+    assert_true (keyboard.popover.get_mapped ());
+    assert_false (power.popover.get_mapped ());
+    assert_nonnull (power.popover.get_root ());
+    panel.activate_action_variant ("panel.cycle", null);
+    assert_true (power.popover.get_mapped ());
+    assert_false (keyboard.popover.get_mapped ());
+    assert_cmpint (unroots, CompareOperator.EQ, 0);
+
+    // The popover going by itself, as on Escape, closes the indicator
+    ((Gtk.Popover) power.popover.get_ancestor (typeof (Gtk.Popover))).popdown ();
+    assert_null (popovers.current_indicator);
+    assert_false (popovers.indicator_open);
+    assert_cmpint (power.closes, CompareOperator.EQ, 3);
+    power.popover.disconnect (watch);
+}
+
+void test_popover_goes_with_its_entry () {
+    var popovers = new Wingpanel.Services.PopoverManager ();
+    var sound = new Fake ("sound");
+    var entry = new Wingpanel.Widgets.IndicatorEntry (sound, popovers);
+    var window = new Gtk.Window () { child = entry };
+    window.present ();
+    popovers.current_indicator = entry;
+    popovers.current_indicator = null;
+
+    var gone_popover = WeakRef (sound.popover.get_ancestor (typeof (Gtk.Popover)));
+    var gone_entry = WeakRef (entry);
+    window.child = null;
+    entry = null;
+    spin (50);
+    assert_null (gone_entry.get ());
+    assert_null (gone_popover.get ());
+    // The plugin's widget is free to go into another popover
+    assert_null (sound.popover.get_parent ());
+}
+
+void test_removing_closes () {
+    var manager = Wingpanel.IndicatorManager.get_default ();
+    var popovers = new Wingpanel.Services.PopoverManager ();
+    var panel = new Wingpanel.Widgets.Panel (popovers);
+    var window = new Gtk.Window () { child = panel, default_width = 800 };
+    window.present ();
+    var power = new Fake ("power");
+    manager.register_indicator ("/power", power);
+    spin_until (() => bar (panel, 2) == "power");
+    panel.toggle_indicator ("power");
+
+    manager.deregister_indicator ("/power", power);
+    assert_null (popovers.current_indicator);
+    assert_cmpint (power.closes, CompareOperator.EQ, 1);
+    assert_null (power.popover.get_parent ());
+
+    // And it can come back
+    manager.register_indicator ("/power", power);
+    spin_until (() => bar (panel, 2) == "power");
+    panel.toggle_indicator ("power");
+    assert_true (power.popover.get_mapped ());
+    panel.toggle_indicator ("power");
+}
+
+void test_prebuild () {
+    var manager = Wingpanel.IndicatorManager.get_default ();
+    var usual = Wingpanel.Widgets.Panel.prebuild_delay_ms;
+    Wingpanel.Widgets.Panel.prebuild_delay_ms = 100;
+    var popovers = new Wingpanel.Services.PopoverManager ();
+    var panel = new Wingpanel.Widgets.Panel (popovers);
+    var window = new Gtk.Window () { child = panel, default_width = 800 };
+    window.present ();
+
+    var power = new Fake ("power");
+    var keyboard = new Fake ("keyboard");
+    var hidden = new Fake ("bluetooth", false);
+    var tray = new Fake ("sni", true, false);
+    Fake[] all = { power, keyboard, hidden, tray };
+    foreach (var indicator in all) manager.register_indicator ("/" + indicator.code_name, indicator);
+
+    // Nothing straight away
+    spin (30);
+    assert_cmpint (power.builds + keyboard.builds + hidden.builds + tray.builds, CompareOperator.EQ, 0);
+
+    // Then one at a time, a turn of the main loop each
+    var built = 0;
+    var deadline = get_monotonic_time () + 20 * TimeSpan.SECOND;
+    while (built < all.length) {
+        assert_cmpint64 (get_monotonic_time (), CompareOperator.LT, deadline);
+        MainContext.default ().iteration (false);
+        var now = power.builds + keyboard.builds + hidden.builds + tray.builds;
+        assert_cmpint (now - built, CompareOperator.LE, 1);
+        built = now;
+        Thread.usleep (1000);
+    }
+
+    foreach (var indicator in new Fake[] { power, keyboard, hidden }) {
+        assert_nonnull (indicator.popover.get_ancestor (typeof (Gtk.Popover)));
+        assert_false (indicator.popover.get_mapped ());
+        assert_cmpint (indicator.opens, CompareOperator.EQ, 0);
+    }
+
+    // One registered later is built too
+    var late = new Fake ("sound");
+    manager.register_indicator ("/sound", late);
+    spin_until (() => late.builds == 1 && late.popover.get_root () != null);
+
+    // And opening uses what was built
+    spin_until (() => bar (panel, 2) == "sni,keyboard,sound,power");
+    assert_nonnull (power.popover.get_root ());
+    panel.toggle_indicator ("power");
+    assert_true (power.popover.get_mapped ());
+    assert_cmpint (power.builds, CompareOperator.EQ, 1);
+    panel.toggle_indicator ("power");
+    Wingpanel.Widgets.Panel.prebuild_delay_ms = usual;
+}
+
 // Criticals are fatal here: a bar whose last indicator goes must not raise one
 void test_empty_bar () {
     var entries = new ListStore (typeof (Wingpanel.Widgets.IndicatorEntry));
@@ -241,6 +424,7 @@ void test_keybindings () {
     var activations = 0;
     action.activated.connect (() => activations++);
     helper.add_keybinding ("open-menu-notifications", settings, action);
+    spin_until (() => shell.grabbed.length > 0);
     assert_cmpstr (shell.grabbed[0], CompareOperator.EQ, "<Super>N");
 
     var parameters = new HashTable<string, Variant> (str_hash, str_equal);
@@ -256,7 +440,7 @@ void test_keybindings () {
 
     parameters["label"] = "Muted";
     helper.show_osd (parameters);
-    assert_cmpstr (shell.osd, CompareOperator.EQ, "Muted");
+    spin_until (() => shell.osd == "Muted");
 }
 
 void test_workspaces () {
@@ -296,6 +480,7 @@ int main (string[] args) {
     }
     Granite.init ();
     serve ();
+    Wingpanel.Widgets.Panel.prebuild_delay_ms = 600000; // only the prebuild case wants it
 
     var suite = new TestSuite ("panel");
     suite.add (new TestCase ("loading", set_up, (fixture) => test_loading (), tear_down));
@@ -304,6 +489,11 @@ int main (string[] args) {
     suite.add (new TestCase ("popover-menu-item", set_up, (fixture) => test_menu_item (), tear_down));
     suite.add (new TestCase ("keybindings", set_up, (fixture) => test_keybindings (), tear_down));
     suite.add (new TestCase ("workspaces", set_up, (fixture) => test_workspaces (), tear_down));
+    suite.add (new TestCase ("hover-builds-nothing", set_up, (fixture) => test_hover_builds_nothing (), tear_down));
+    suite.add (new TestCase ("popovers-stay-rooted", set_up, (fixture) => test_popovers_stay_rooted (), tear_down));
+    suite.add (new TestCase ("popover-goes-with-its-entry", set_up, (fixture) => test_popover_goes_with_its_entry (), tear_down));
+    suite.add (new TestCase ("removing-closes", set_up, (fixture) => test_removing_closes (), tear_down));
+    suite.add (new TestCase ("prebuild", set_up, (fixture) => test_prebuild (), tear_down));
     TestSuite.get_root ().add_suite ((owned) suite);
     return Test.run ();
 }

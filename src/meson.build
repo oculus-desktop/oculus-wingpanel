@@ -8,6 +8,7 @@ wingpanel_files = files(
     'Services/ThemeWatcher.vala',
     'Services/Afterimage.vala',
     'Services/WMDBus.vala',
+    'Services/WaylandRegistry.vala',
     'Services/RemoteIndicator.vala',
     'Services/RemoteIndicatorAccess.vala',
     'Services/RemoteIndicatorService.vala',

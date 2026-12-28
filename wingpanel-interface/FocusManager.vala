@@ -22,12 +22,28 @@ public class WingpanelInterface.FocusManager : Object {
         var windows = current_workspace.list_windows ();
         foreach (unowned Meta.Window window in windows) {
             window_created (window);
-            if (window.has_focus ()) {
+            if (window.has_focus () && window.window_type != Meta.WindowType.DOCK) {
                 last_focused_window = window;
             }
         }
 
+        // The panel does not wait for this call to be handled before it takes the keyboard, so it may have it by now
+        unowned var focused = Main.display.get_focus_window ();
+        if (focused != null && focused.window_type == Meta.WindowType.DOCK) {
+            last_focused_window = most_recently_used_window ();
+        }
+
         Main.display.window_created.connect (window_created);
+    }
+
+    private unowned Meta.Window? most_recently_used_window () {
+        foreach (unowned var window in Main.display.get_tab_list (Meta.TabList.NORMAL, current_workspace)) {
+            if (window.window_type != Meta.WindowType.DOCK && !window.minimized) {
+                return window;
+            }
+        }
+
+        return null;
     }
 
     public void restore_focused_window () {

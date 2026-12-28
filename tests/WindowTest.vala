@@ -264,6 +264,25 @@ void test_afterimage () {
     assert_false (Wingpanel.Services.Afterimage.get_default ().showing);
 }
 
+void test_transition_style () {
+    with_gala ();
+    // (the case before may have left a translucent state, which has the same color class)
+    background.state_changed (DARK, 250);
+    spin_until (() => panel.has_css_class ("color-light") && !panel.has_css_class ("translucent"));
+    var loads = window.style_loads;
+
+    // Another state at the same pace leaves the style as it is
+    background.state_changed (LIGHT, 250);
+    spin_until (() => panel.has_css_class ("color-dark"));
+    background.state_changed (MAXIMIZED, 250);
+    spin_until (() => panel.has_css_class ("maximized"));
+    assert_cmpuint (window.style_loads, CompareOperator.EQ, loads);
+
+    background.state_changed (DARK, 150);
+    spin_until (() => panel.has_css_class ("color-light"));
+    assert_cmpuint (window.style_loads, CompareOperator.EQ, loads + 1);
+}
+
 void test_solid_theme () {
     with_gala ();
     var theme = new Settings ("io.elementary.settings-daemon.interface");
@@ -384,12 +403,15 @@ void test_monitor_width () {
     var monitor = (Gdk.Monitor) Gdk.Display.get_default ().get_monitors ().get_item (0);
     var width = monitor.geometry.width;
     // A physical layout: mutter's sizes are in device pixels, and the test runs at scale 2
+    spin_until (() => !Wingpanel.Services.DisplayConfig.is_logical_layout ());
     assert_false (Wingpanel.Services.DisplayConfig.is_logical_layout ());
     assert_cmpint (window_width (), CompareOperator.EQ, width / 2);
 
     mutter.layout_mode = 1;
     mutter.primary = "no-such-connector";
     var changes = 0;
+    // (the signals of the case before may still be on their way)
+    spin (100);
     Wingpanel.Services.DisplayConfig.events.changed.connect (() => changes++);
     mutter.monitors_changed ();
     spin_until (() => changes == 1);
@@ -444,6 +466,7 @@ int main (string[] args) {
     suite.add (new TestCase ("afterimage", set_up_under_afterimage, (fixture) => test_afterimage (), tear_down));
     suite.add (new TestCase ("without-gala", set_up, (fixture) => test_without_gala (), tear_down));
     suite.add (new TestCase ("background", set_up, (fixture) => test_background (), tear_down));
+    suite.add (new TestCase ("transition-style", set_up, (fixture) => test_transition_style (), tear_down));
     suite.add (new TestCase ("solid-theme", set_up, (fixture) => test_solid_theme (), tear_down));
     suite.add (new TestCase ("focus", set_up, (fixture) => test_focus (), tear_down));
     suite.add (new TestCase ("pointer", set_up, (fixture) => test_pointer (), tear_down));

@@ -30,6 +30,7 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     private Services.PopoverManager popover_manager;
     private Widgets.Panel panel;
 
+    private Services.WaylandRegistry? wayland_registry;
     private OculusDesktop.Shell? desktop_shell;
     private OculusDesktop.SurfaceExtras? surface_extras;
     private int panel_height = 0;
@@ -39,6 +40,8 @@ public class Wingpanel.PanelWindow : Gtk.Window {
     private Services.ThemeWatcher theme_watcher;
     private Services.BackgroundState? background_state = null;
     private uint transition_duration = 0;
+    /** How often the transition's style has been loaded: each time restyles everything on the display */
+    public uint style_loads { get; private set; default = 0; }
 
     construct {
         popover_manager = new Services.PopoverManager ();
@@ -197,15 +200,29 @@ public class Wingpanel.PanelWindow : Gtk.Window {
         panel.toggle_indicator (name);
     }
 
-    public void registry_handle_global (Wl.Registry wl_registry, uint32 name, string @interface, uint32 version) {
-        if (@interface == "oculus_desktop_shell_v1") {
-            desktop_shell = wl_registry.bind<OculusDesktop.Shell> (name, ref OculusDesktop.Shell.iface, uint32.min (version, 2));
+    private void registry_handle_global (Wl.Registry wl_registry, uint32 name, string @interface, uint32 version) {
+        if (desktop_shell != null || @interface != "oculus_desktop_shell_v1") {
+            return;
+        }
+
+        desktop_shell = wl_registry.bind<OculusDesktop.Shell> (name, ref OculusDesktop.Shell.iface, uint32.min (version, 2));
+        if (desktop_shell.get_version () < 2 || !(get_surface () is Gdk.Wayland.Surface)) {
+            return;
+        }
+
+        // The shell holds off showing itself until its panels are up, and this is how it learns that this is one
+        unowned var wl_surface = ((Gdk.Wayland.Surface) get_surface ()).get_wl_surface ();
+        surface_extras = desktop_shell.get_surface_extras (wl_surface);
+        surface_extras.set_hide_mode (NEVER);
+
+        // What is behind the panel may have been reported first
+        if (background_state != null) {
+            update_background (background_state, transition_duration);
         }
     }
 
-    private static Wl.RegistryListener registry_listener;
     private void init_wl () {
-        if (desktop_shell != null) {
+        if (wayland_registry != null) {
             return;
         }
 
@@ -214,26 +231,8 @@ public class Wingpanel.PanelWindow : Gtk.Window {
             return; // the tests run the panel under X11
         }
 
-        registry_listener.global = registry_handle_global;
-        unowned var wl_display = ((Gdk.Wayland.Display) display).get_wl_display ();
-        var wl_registry = wl_display.get_registry ();
-        wl_registry.add_listener (
-            registry_listener,
-            this
-        );
-
-        if (wl_display.roundtrip () < 0) {
-            return;
-        }
-
-        if (desktop_shell == null || desktop_shell.get_version () < 2 || !(get_surface () is Gdk.Wayland.Surface)) {
-            return;
-        }
-
-        // The shell holds off showing itself until its panels are up, and this is how it learns that this is one
-        unowned var wl_surface = ((Gdk.Wayland.Surface) get_surface ()).get_wl_surface ();
-        surface_extras = desktop_shell.get_surface_extras (wl_surface);
-        surface_extras.set_hide_mode (NEVER);
+        wayland_registry = new Services.WaylandRegistry (((Gdk.Wayland.Display) display).get_wl_display ());
+        wayland_registry.global.connect (registry_handle_global);
     }
 
     private void update_background (Services.BackgroundState state, uint animation_duration) {
@@ -246,13 +245,17 @@ public class Wingpanel.PanelWindow : Gtk.Window {
             );
         }
 
-        string css = """
-            panel {
-                transition: all %ums cubic-bezier(0.4, 0, 0.2, 1);
-            }
-        """.printf (animation_duration);
+        // Loading a style restyles everything on the display, so only when it says something else
+        if (style_loads == 0 || animation_duration != transition_duration) {
+            string css = """
+                panel {
+                    transition: all %ums cubic-bezier(0.4, 0, 0.2, 1);
+                }
+            """.printf (animation_duration);
 
-        style_provider.load_from_string (css);
+            style_provider.load_from_string (css);
+            style_loads++;
+        }
 
         background_state = state;
         transition_duration = animation_duration;

@@ -11,6 +11,8 @@ public class Wingpanel.KeybindingHelper : Object {
     private ShellKeyGrabber? shell_key_grabber = null;
 
     private Gee.ArrayList<Keybinding> keybindings;
+    // Asked for before the shell's proxy was there
+    private HashTable<string, Variant>? pending_osd = null;
 
     public static unowned KeybindingHelper get_default () {
         return instance.once (() => new KeybindingHelper ());
@@ -19,21 +21,48 @@ public class Wingpanel.KeybindingHelper : Object {
     construct {
         keybindings = new Gee.ArrayList<Keybinding> ();
 
+        connect_grabber.begin ();
+    }
+
+    private async void connect_grabber () {
         try {
-            shell_key_grabber = Bus.get_proxy_sync (SESSION, "org.gnome.Shell", "/org/gnome/Shell");
+            shell_key_grabber = yield Bus.get_proxy (SESSION, "org.gnome.Shell", "/org/gnome/Shell");
         } catch (Error e) {
             warning ("Failed to get key grabber proxy: %s", e.message);
+            return;
+        }
+
+        foreach (var binding in keybindings) {
+            binding.attach (shell_key_grabber);
+        }
+
+        if (pending_osd != null) {
+            show_osd (pending_osd);
+            pending_osd = null;
         }
     }
 
-    public void add_keybinding (string name, Settings settings, KeybindingAction action) requires (shell_key_grabber != null) {
-        var binding = new Keybinding (name, settings, action, shell_key_grabber);
+    public void add_keybinding (string name, Settings settings, KeybindingAction action) {
+        var binding = new Keybinding (name, settings, action);
         keybindings.add (binding);
+
+        if (shell_key_grabber != null) {
+            binding.attach (shell_key_grabber);
+        }
     }
 
-    public void show_osd (HashTable<string, Variant> parameters) requires (shell_key_grabber != null) {
+    public void show_osd (HashTable<string, Variant> parameters) {
+        if (shell_key_grabber == null) {
+            pending_osd = parameters;
+            return;
+        }
+
+        send_osd.begin (parameters);
+    }
+
+    private async void send_osd (HashTable<string, Variant> parameters) {
         try {
-            shell_key_grabber.show_osd (parameters);
+            yield shell_key_grabber.show_osd (parameters);
         } catch (Error e) {
             warning ("Failed to show OSD: %s", e.message);
         }
@@ -69,19 +98,24 @@ public class Wingpanel.KeybindingHelper : Object {
         public string name { get; construct; }
         public Settings settings { get; construct; }
         public KeybindingAction action { get; construct; }
-        public ShellKeyGrabber shell_key_grabber { get; construct; }
-
+        private ShellKeyGrabber? shell_key_grabber = null;
         private uint[] action_ids = {};
+        private bool grabbing = false;
+        // The setting has changed since the running grab read it
+        private bool stale = false;
 
-        public Keybinding (string name, Settings settings, KeybindingAction action, ShellKeyGrabber shell_key_grabber) {
-            Object (name: name, settings: settings, action: action, shell_key_grabber: shell_key_grabber);
+        public Keybinding (string name, Settings settings, KeybindingAction action) {
+            Object (name: name, settings: settings, action: action);
         }
 
         construct {
-            shell_key_grabber.accelerator_activated.connect (on_accelerator_activated);
-
             settings.changed.connect (on_settings_changed);
-            grab ();
+        }
+
+        public void attach (ShellKeyGrabber grabber) {
+            shell_key_grabber = grabber;
+            shell_key_grabber.accelerator_activated.connect (on_accelerator_activated);
+            grab.begin ();
         }
 
         private void on_accelerator_activated (uint action_id, HashTable<string, Variant> parameters) {
@@ -91,31 +125,50 @@ public class Wingpanel.KeybindingHelper : Object {
         }
 
         private void on_settings_changed (string key) {
-            if (key == name) {
-                grab ();
+            if (key == name && shell_key_grabber != null) {
+                grab.begin ();
             }
         }
 
-        private void grab () {
-            if (action_ids.length > 0) {
-                ungrab ();
+        // One at a time: a change while the shell is being asked makes the running one start over
+        private async void grab () {
+            if (grabbing) {
+                stale = true;
+                return;
             }
 
-            action_ids = {};
+            grabbing = true;
+            do {
+                stale = false;
+                yield ungrab ();
 
-            var accelerators = settings.get_strv (name);
-            foreach (var accelerator in accelerators) {
-                try {
-                    action_ids += shell_key_grabber.grab_accelerator (accelerator, NONE, NONE);
-                } catch (Error e) {
-                    warning ("Failed to grab keybinding '%s' for accelerator '%s': %s", name, accelerator, e.message);
+                var accelerators = settings.get_strv (name);
+                foreach (var accelerator in accelerators) {
+                    if (stale) {
+                        break;
+                    }
+
+                    try {
+                        var action_id = yield shell_key_grabber.grab_accelerator (accelerator, NONE, NONE);
+                        action_ids += action_id;
+                    } catch (Error e) {
+                        warning ("Failed to grab keybinding '%s' for accelerator '%s': %s", name, accelerator, e.message);
+                    }
                 }
-            }
+            } while (stale);
+
+            grabbing = false;
         }
 
-        private void ungrab () {
+        private async void ungrab () {
+            if (action_ids.length == 0) {
+                return;
+            }
+
+            var old_ids = action_ids;
+            action_ids = {};
             try {
-                shell_key_grabber.ungrab_accelerators (action_ids);
+                yield shell_key_grabber.ungrab_accelerators (old_ids);
             } catch (Error e) {
                 warning ("Failed to ungrab keybinding '%s': %s", name, e.message);
             }
@@ -149,10 +202,10 @@ public class Wingpanel.KeybindingHelper : Object {
     private interface ShellKeyGrabber : GLib.Object {
         public signal void accelerator_activated (uint action, GLib.HashTable<string, GLib.Variant> parameters_dict);
 
-        public abstract uint grab_accelerator (string accelerator, ActionMode mode_flags, KeyBindingFlags grab_flags) throws GLib.DBusError, GLib.IOError;
-        public abstract bool ungrab_accelerators (uint[] actions) throws GLib.DBusError, GLib.IOError;
+        public abstract async uint grab_accelerator (string accelerator, ActionMode mode_flags, KeyBindingFlags grab_flags) throws GLib.DBusError, GLib.IOError;
+        public abstract async bool ungrab_accelerators (uint[] actions) throws GLib.DBusError, GLib.IOError;
 
         [DBus (name = "ShowOSD")]
-        public abstract void show_osd (GLib.HashTable<string, GLib.Variant> parameters_dict) throws GLib.DBusError, GLib.IOError;
+        public abstract async void show_osd (GLib.HashTable<string, GLib.Variant> parameters_dict) throws GLib.DBusError, GLib.IOError;
     }
 }

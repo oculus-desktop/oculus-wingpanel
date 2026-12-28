@@ -16,8 +16,6 @@ public class Wingpanel.Services.PopoverManager : Object {
 
     public signal void cycle_requested (bool backward);
 
-    private Gtk.Popover popover;
-
     private Wingpanel.Widgets.IndicatorEntry? _current_indicator = null;
     public Wingpanel.Widgets.IndicatorEntry? current_indicator {
         get {
@@ -45,14 +43,11 @@ public class Wingpanel.Services.PopoverManager : Object {
         if (old != null) {
             old.display_widget.has_tooltip = true;
             old.base_indicator.closed ();
+            old.popdown ();
 
-            // A remote indicator never had our popover
-            if (popover.get_parent () == old) {
-                if (value == null || value.base_indicator is RemoteIndicator) {
-                    popover.popdown ();
-                }
-
-                popover.unparent ();
+            // closed () may have opened something else already
+            if (_current_indicator != value) {
+                return;
             }
         }
 
@@ -73,32 +68,14 @@ public class Wingpanel.Services.PopoverManager : Object {
             return;
         }
 
-        popover.child = value.indicator_widget;
-        popover.set_parent (value);
+        value.ensure_popover ();
 
         // Make sure display_widget is parented beforehand
         value.base_indicator.opened ();
 
         // opened () may have closed or replaced us again
         if (_current_indicator == value) {
-            popover.popup ();
+            value.popup ();
         }
-    }
-
-    construct {
-        popover = new Gtk.Popover () {
-            has_arrow = false,
-            position = BOTTOM,
-            autohide = false
-        };
-        popover.add_css_class ("indicator");
-
-        popover.closed.connect (() => {
-            // Only a close of the popover that is showing the current indicator counts; the one caused by our own
-            // popdown () or by switching has already been dealt with.
-            if (_current_indicator != null && popover.get_parent () == _current_indicator) {
-                current_indicator = null;
-            }
-        });
     }
 }

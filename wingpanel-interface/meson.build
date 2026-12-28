@@ -84,13 +84,15 @@ mutter_typelib_dir = libmutter_dep.get_variable('typelibdir')
 gala_dep = dependency('gala', version: '>= 8.3.0')
 m_dep = meson.get_compiler('c').find_library('m', required: false)
 
-shared_module(
+wingpanel_interface = shared_module(
     'wingpanel-interface',
     'Main.vala',
     'DBusServer.vala',
     'BackgroundManager.vala',
     'FocusManager.vala',
+    'WindowWatcher.vala',
     'Utils.vala',
+    'ColorInformation.vala',
     dependencies: [gala_dep, granite_dep, mutter_dep, m_dep],
     vala_args: vala_flags,
     c_args: c_flags,

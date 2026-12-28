@@ -28,6 +28,13 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
     private Gtk.SortListModel sorted_indicator_entries;
 
     private double current_scroll_delta = 0;
+    // Asked to open while the panel was still starting, for when it appears
+    private string? pending_toggle = null;
+    private bool prebuilding = false;
+    private uint prebuild_id = 0;
+
+    /** How long after the panel appears the popovers are built ahead of their first use */
+    public static uint prebuild_delay_ms = 2000;
 
     public Panel (Services.PopoverManager popover_manager) {
         Object (popover_manager : popover_manager);
@@ -79,6 +86,15 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
         center_box.set_end_widget (right_menubar);
 
         child = center_box;
+
+        // After the bars, which have the entry in place by the time this hears of it
+        visible_indicator_entries.items_changed.connect (() => {
+            if (pending_toggle != null && find_visible (pending_toggle) != null) {
+                open_pending_later (this);
+            }
+        });
+        // Whatever is opened in the meantime is what the person wants now
+        popover_manager.notify["current-indicator"].connect (() => pending_toggle = null);
 
         unowned var indicator_manager = IndicatorManager.get_default ();
         indicator_manager.indicator_added.connect (add_indicator);
@@ -148,6 +164,63 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
         shortcut_controller.add_shortcut (cycle_back_shortcut);
 
         add_controller (shortcut_controller);
+
+        // Building a popover the first time it is wanted makes that opening stutter, so build them once all is calm
+        prebuild_id = prebuild_later (this);
+    }
+
+    // Static and through a weak reference, so that the sources do not keep the panel alive: a panel that lives on goes
+    // on making entries for new indicators
+    private static uint prebuild_later (Panel panel) {
+        var weak_panel = WeakRef (panel);
+        return Timeout.add (prebuild_delay_ms, () => {
+            var alive = (Panel?) weak_panel.get ();
+            if (alive != null) {
+                alive.prebuild_id = 0;
+                alive.prebuilding = true;
+                alive.schedule_prebuild ();
+            }
+
+            return Source.REMOVE;
+        }, Priority.LOW);
+    }
+
+    private static uint prebuild_when_idle (Panel panel) {
+        var weak_panel = WeakRef (panel);
+        return Idle.add (() => {
+            var alive = (Panel?) weak_panel.get ();
+            return alive != null && alive.prebuild_next ();
+        }, Priority.LOW);
+    }
+
+    public override void dispose () {
+        if (prebuild_id != 0) {
+            Source.remove (prebuild_id);
+            prebuild_id = 0;
+        }
+
+        prebuilding = false;
+        base.dispose ();
+    }
+
+    private void schedule_prebuild () {
+        if (prebuilding && prebuild_id == 0) {
+            prebuild_id = prebuild_when_idle (this);
+        }
+    }
+
+    // One each time, so that input and drawing get their turn in between
+    private bool prebuild_next () {
+        for (var i = 0; i < all_indicator_entries.get_n_items (); i++) {
+            var entry = (IndicatorEntry) all_indicator_entries.get_item (i);
+            if (!entry.popover_prepared) {
+                entry.prepare_popover ();
+                return Source.CONTINUE;
+            }
+        }
+
+        prebuild_id = 0;
+        return Source.REMOVE;
     }
 
     private void begin_drag (double x, double y) {
@@ -214,12 +287,19 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
         indicator_entry.notify["should-show-indicator"].connect (() =>
             visible_indicator_entries_filter.changed (DIFFERENT)
         );
+
+        schedule_prebuild ();
     }
 
     private void remove_indicator (Indicator indicator) {
         for (var i = 0; i < all_indicator_entries.get_n_items (); i++) {
             var indicator_entry = (IndicatorEntry) all_indicator_entries.get_item (i);
             if (indicator_entry.base_indicator == indicator) {
+                if (popover_manager.current_indicator == indicator_entry) {
+                    popover_manager.current_indicator = null;
+                }
+
+                indicator_entry.drop_popover ();
                 all_indicator_entries.remove (i);
             }
         }
@@ -244,14 +324,14 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
     }
 
     public void toggle_indicator (string name) {
-        IndicatorEntry? indicator_entry_to_toggle = null;
-        for (var i = 0; i < visible_indicator_entries.get_n_items (); i++) {
-            var indicator_entry = (IndicatorEntry) visible_indicator_entries.get_item (i);
-            if (indicator_entry.base_indicator.code_name == name) {
-                indicator_entry_to_toggle = indicator_entry;
-                break;
-            }
+        var indicator_entry_to_toggle = find_visible (name);
+
+        if (indicator_entry_to_toggle == null && is_starting (name)) {
+            pending_toggle = pending_toggle == name ? null : name;
+            return;
         }
+
+        pending_toggle = null;
 
         if (indicator_entry_to_toggle != null && indicator_entry_to_toggle.base_indicator is Services.RemoteIndicator
             && !indicator_entry_to_toggle.can_open) {
@@ -263,5 +343,45 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
             null :
             indicator_entry_to_toggle
         );
+    }
+
+    private IndicatorEntry? find_visible (string name) {
+        for (var i = 0; i < visible_indicator_entries.get_n_items (); i++) {
+            var indicator_entry = (IndicatorEntry) visible_indicator_entries.get_item (i);
+            if (indicator_entry.base_indicator.code_name == name) {
+                return indicator_entry;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether the named indicator may only be missing because the panel has just started */
+    private bool is_starting (string name) {
+        for (var i = 0; i < all_indicator_entries.get_n_items (); i++) {
+            var indicator_entry = (IndicatorEntry) all_indicator_entries.get_item (i);
+            if (indicator_entry.base_indicator.code_name == name) {
+                return indicator_entry.waiting;
+            }
+        }
+
+        return false;
+    }
+
+    // Once the list that reported it has settled
+    private static void open_pending_later (Panel panel) {
+        var weak_panel = WeakRef (panel);
+        Idle.add (() => {
+            var alive = (Panel?) weak_panel.get ();
+            if (alive != null && alive.pending_toggle != null) {
+                var entry = alive.find_visible (alive.pending_toggle);
+                if (entry != null) {
+                    alive.pending_toggle = null;
+                    alive.popover_manager.current_indicator = entry;
+                }
+            }
+
+            return Source.REMOVE;
+        });
     }
 }

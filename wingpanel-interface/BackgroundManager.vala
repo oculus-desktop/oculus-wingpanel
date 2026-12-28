@@ -13,7 +13,6 @@ public enum BackgroundState {
 }
 
 public class WingpanelInterface.BackgroundManager : Object {
-    private const int MINIMIZE_DURATION = 200;
     private const int SNAP_DURATION = 250;
     private const int WALLPAPER_TRANSITION_DURATION = 150;
     private const int WORKSPACE_SWITCH_DURATION = 300;
@@ -30,6 +29,7 @@ public class WingpanelInterface.BackgroundManager : Object {
     private unowned Meta.Workspace? current_workspace = null;
     private BackgroundState current_state = BackgroundState.LIGHT;
     private Utils.ColorInformation? bk_color_info = null;
+    private WindowWatcher window_watcher = new WindowWatcher ();
 
     public BackgroundManager (int panel_height) {
         Object (panel_height: panel_height);
@@ -47,6 +47,8 @@ public class WingpanelInterface.BackgroundManager : Object {
     }
 
     private void connect_signals () {
+        window_watcher.changed.connect ((animation_duration) => check_for_state_change (animation_duration));
+
         unowned Meta.WorkspaceManager manager = Main.display.get_workspace_manager ();
         manager.workspace_switched.connect (() => update_current_workspace ());
         manager.showing_desktop_changed.connect (() => {
@@ -89,7 +91,7 @@ public class WingpanelInterface.BackgroundManager : Object {
 
         foreach (unowned Meta.Window window in current_workspace.list_windows ()) {
             if (window.is_on_primary_monitor ()) {
-                register_window (window);
+                window_watcher.watch (window);
             }
         }
 
@@ -99,16 +101,8 @@ public class WingpanelInterface.BackgroundManager : Object {
         check_for_state_change (WORKSPACE_SWITCH_DURATION);
     }
 
-    private void register_window (Meta.Window window) {
-        window.notify["maximized-vertically"].connect (() => check_for_state_change (SNAP_DURATION));
-        window.notify["minimized"].connect (() => check_for_state_change (MINIMIZE_DURATION));
-        window.notify["fullscreen"].connect (() => check_for_state_change (SNAP_DURATION));
-        window.notify["window-type"].connect (() => check_for_state_change (SNAP_DURATION));
-        window.workspace_changed.connect (() => check_for_state_change (WORKSPACE_SWITCH_DURATION));
-    }
-
     private void on_window_added (Meta.Window window) {
-        register_window (window);
+        window_watcher.watch (window);
 
         check_for_state_change (SNAP_DURATION);
     }
