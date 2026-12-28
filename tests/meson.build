@@ -90,6 +90,44 @@ if bash.found()
         timeout: 120,
         is_parallel: false
     )
+
+    # A connection marked as a Flatpak's, which takes the protocol Flatpak marks it with
+    wayland_protocols_dep = dependency('wayland-protocols', required: false)
+    if wayland_protocols_dep.found()
+        security_context_xml = wayland_protocols_dep.get_variable(pkgconfig: 'pkgdatadir') \
+            / 'staging/security-context/security-context-v1.xml'
+        security_context_sources = [
+            custom_target('security-context-v1-client-protocol.h',
+                command: [prog_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+                input: security_context_xml,
+                output: 'security-context-v1-client-protocol.h',
+                build_by_default: false
+            ),
+            custom_target('security-context-v1-protocol.c',
+                command: [prog_scanner, output_type, '@INPUT@', '@OUTPUT@'],
+                input: security_context_xml,
+                output: 'security-context-v1-protocol.c',
+                build_by_default: false
+            )
+        ]
+
+        test('sandbox', bash,
+            args: [
+                files('gala/wayland-test.sh'),
+                executable('test-sandbox',
+                    'SandboxTest.vala',
+                    src / 'Services/WaylandRegistry.vala',
+                    files('security-context-v1.vapi'),
+                    security_context_sources,
+                    dependencies: [gio_unix_dep, wl_client_dep, posix_dep],
+                    include_directories: include_directories('.'),
+                    build_by_default: false
+                )
+            ],
+            timeout: 120,
+            is_parallel: false
+        )
+    endif
 endif
 
 test('window-watcher',
