@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/com/oculusdesktop/wingpanel">
+  <gresource prefix="/org/orbylis/panel">
     <file alias="Application.css" compressed="true">styles/Application.css</file>
   </gresource>
 </gresources>

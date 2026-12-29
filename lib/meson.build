@@ -1,4 +1,4 @@
-indicators_dir = join_paths(get_option('prefix'), get_option('libdir'), 'wingpanel-9')
+indicators_dir = join_paths(get_option('prefix'), get_option('libdir'), 'orbylispanel')
 
 config_vapi = meson.get_compiler('vala').find_library('config', dirs: meson.current_source_dir())
 
@@ -21,32 +21,33 @@ libwingpanel_deps = [
 ]
 
 libwingpanel_lib = library(
-    'wingpanel-9',
+    'orbylispanel',
     'Indicator.vala',
     'KeybindingHelper.vala',
     'PopoverMenuItem.vala',
     'ServerType.vala',
     config_header,
     dependencies: [libwingpanel_deps, config_vapi],
-    vala_header: 'wingpanel-9.h',
-    version: '0',
+    vala_header: 'orbylispanel.h',
+    soversion: '27.0',
+    version: '27.0',
     install: true,
-    install_dir: [true, join_paths(get_option('includedir'), 'wingpanel-9'), true]
+    install_dir: [true, join_paths(get_option('includedir'), 'orbylispanel'), true]
 )
 
 pkg.generate(
     libwingpanel_lib,
-    filebase: 'wingpanel-9',
-    name: 'Wingpanel-9',
+    filebase: 'orbylispanel',
+    name: 'Orbylis Panel',
     description: 'Wingpanel Indicators API',
     version: meson.project_version(),
-    subdirs: 'wingpanel-9',
-    variables: ['indicatorsdir=${libdir}/wingpanel-9'],
+    subdirs: 'orbylispanel',
+    variables: ['indicatorsdir=${libdir}/orbylispanel'],
     requires: libwingpanel_deps
 )
 
 install_data(
-    'wingpanel-9.deps',
+    'orbylispanel.deps',
     install_dir: join_paths(get_option('datadir'), 'vala', 'vapi')
 )
 

@@ -48,7 +48,7 @@ public class Wingpanel.Child.ChildWindow : Gtk.Window {
         GtkLayerShell.set_exclusive_zone (this, -1);
         GtkLayerShell.set_keyboard_mode (this, ON_DEMAND);
 
-        remove_css_class (Granite.STYLE_CLASS_BACKGROUND);
+        remove_css_class ("background");
         add_css_class ("indicator-host");
         decorated = false;
         resizable = false;

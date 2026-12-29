@@ -1,10 +1,10 @@
 [Desktop Entry]
 Name=Wingpanel
 Comment=Top panel that holds indicators and the applications menu
-Exec=com.oculusdesktop.wingpanel
-Icon=com.oculusdesktop.wingpanel
+Exec=org.orbylis.panel
+Icon=org.orbylis.panel
 Terminal=false
 Type=Application
 Categories=Utility;
 NoDisplay=true
-X-Ubuntu-Gettext-Domain=com.oculusdesktop.wingpanel
+X-Ubuntu-Gettext-Domain=org.orbylis.panel

@@ -68,7 +68,7 @@ public class Wingpanel.PanelWindow : Gtk.Window {
 
         child = box;
         log_button_presses ();
-        remove_css_class (Granite.STYLE_CLASS_BACKGROUND);
+        remove_css_class ("background");
         decorated = false;
         resizable = false;
 

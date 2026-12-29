@@ -32,7 +32,7 @@ public class Wingpanel.Application : Gtk.Application {
 
     construct {
         flags = ApplicationFlags.HANDLES_COMMAND_LINE;
-        application_id = "com.oculusdesktop.wingpanel";
+        application_id = "org.orbylis.panel";
 
         add_main_option_entries (OPTIONS);
     }

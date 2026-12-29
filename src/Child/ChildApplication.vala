@@ -4,7 +4,7 @@
  */
 
 /**
- * `com.oculusdesktop.wingpanel --indicator=MODULE`: one indicator module in a process of its own, which is how a
+ * `org.orbylis.panel --indicator=MODULE`: one indicator module in a process of its own, which is how a
  * Flatpak app puts an indicator in the panel. The module is an ordinary Wingpanel indicator. The process stays as long
  * as the indicator is wanted.
  */
@@ -21,7 +21,7 @@ public class Wingpanel.Child.ChildApplication : Gtk.Application {
             // The app itself may hold the name of its ID
             flags: ApplicationFlags.NON_UNIQUE,
             // Where the panel's style sheet is
-            resource_base_path: "/com/oculusdesktop/wingpanel"
+            resource_base_path: "/org/orbylis/panel"
         );
 
         add_main_option (OPTION, 0, NONE, FILENAME, "Show one indicator module in the panel", "PATH");
